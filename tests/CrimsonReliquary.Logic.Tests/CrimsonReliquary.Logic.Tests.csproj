@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>CrimsonReliquary.Logic.Tests</RootNamespace>
+    <NoWarn>$(NoWarn);CA1707;IDE0290;IDE0130;IDE0305;IDE0042;IDE0090;IDE0031</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Origo.Core" />
+    <PackageReference Include="Origo.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/CrimsonReliquary.Logic/CrimsonReliquary.Logic.csproj" />
+  </ItemGroup>
+
+</Project>

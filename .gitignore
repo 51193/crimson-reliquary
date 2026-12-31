@@ -1,0 +1,11 @@
+bin/
+obj/
+.godot/
+.origo-packages/
+.godot_binary/
+.godot-home/
+dist/
+*.user
+*.suo
+*.log
+.DS_Store

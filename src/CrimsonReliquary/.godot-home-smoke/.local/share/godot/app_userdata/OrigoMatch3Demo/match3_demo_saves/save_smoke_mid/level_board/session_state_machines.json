@@ -1,0 +1,13 @@
+{
+  "machines": [
+    {
+      "key": "match3.flow",
+      "pushIndex": "match3.flow.push",
+      "popIndex": "match3.flow.pop",
+      "stack": [
+        "ready",
+        "clearing"
+      ]
+    }
+  ]
+}

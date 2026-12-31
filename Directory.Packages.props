@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Origo Runtime Kernel (fetched from GitHub Releases into .origo-packages) -->
+    <PackageVersion Include="Origo.Core" Version="0.2.0-preview.1" />
+    <PackageVersion Include="Origo.Core.Contracts" Version="0.2.0-preview.1" />
+    <PackageVersion Include="Origo.GodotAdapter" Version="0.2.0-preview.1" />
+    <PackageVersion Include="Origo.Testing" Version="0.2.0-preview.1" />
+
+    <!-- Testing -->
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageVersion Include="xunit.v3" Version="3.2.2" />
+    <PackageVersion Include="xunit.v3.extensibility.core" Version="3.2.2" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+
+    <!-- 2dog WebAssembly host packages aligned with Godot.NET.Sdk 4.8.0 -->
+    <PackageVersion Include="2dog.godotsharp" Version="4.8.0.254" />
+    <PackageVersion Include="2dog.engine" Version="4.8.0.254" />
+    <PackageVersion Include="2dog.browser-wasm" Version="4.8.0.253" />
+  </ItemGroup>
+</Project>

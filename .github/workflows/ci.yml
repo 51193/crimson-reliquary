@@ -1,0 +1,38 @@
+name: CI & WebAssembly Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Fetch Origo framework packages
+        run: bash scripts/fetch-origo-packages.sh
+
+      - name: Build and run logic tests
+        run: dotnet test tests/CrimsonReliquary.Logic.Tests/CrimsonReliquary.Logic.Tests.csproj --configuration Release --nologo
+
+      - name: Build Godot desktop project
+        run: dotnet build src/CrimsonReliquary/CrimsonReliquary.csproj --configuration Release --nologo
+
+      - name: Install .NET WebAssembly workload
+        run: dotnet workload install wasm-tools
+
+      - name: Build itch.io WebAssembly package
+        run: bash scripts/build-web.sh
+
+      - name: Upload itch.io WebAssembly artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: crimson-reliquary-web
+          path: dist/crimson-reliquary-web.zip
