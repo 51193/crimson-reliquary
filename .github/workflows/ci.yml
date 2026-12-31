@@ -1,9 +1,19 @@
-name: CI & WebAssembly Build
+name: CI, WebAssembly & GitHub Pages
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   build-and-test:
@@ -36,3 +46,29 @@ jobs:
         with:
           name: crimson-reliquary-web
           path: dist/crimson-reliquary-web.zip
+
+      - name: Prepare GitHub Pages bundle
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          rm -rf dist/pages
+          mkdir -p dist/pages
+          unzip -q dist/crimson-reliquary-web.zip -d dist/pages
+          touch dist/pages/.nojekyll
+
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/pages
+
+  deploy-pages:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

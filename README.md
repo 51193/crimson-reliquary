@@ -1,5 +1,7 @@
 # Crimson Reliquary
 
+> **Play directly in your browser**: https://51193.github.io/crimson-reliquary/
+
 A **3D Gothic Match-3 Horde Roguelike** built with **Godot 4.8 (.NET 10)** and powered by the [Origo](https://github.com/51193/origo) deterministic runtime kernel.
 
 Unseal the velvet-draped reliquary in a moonlit Gothic study, trigger sequential cascade chains on the 3D gem board, drive your hunter & cathedral mercenaries across a 360° horde plaza, interrupt Boss Blood Rituals, evolve Vampire-Survivors-style super weapons in the Black Market, and climb **Blood-Moon Ascension A0–A15** or compete in the **Daily Blood-Moon Challenge**.
