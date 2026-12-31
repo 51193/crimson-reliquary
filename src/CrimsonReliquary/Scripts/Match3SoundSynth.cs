@@ -19,6 +19,123 @@ internal static class Match3SoundSynth
     ///     (Dm -> Bb -> Gm -> A7 at 22.05 kHz) with zero external audio assets.
     ///     Uses integer-cycle phase-locked harmonics so the loop boundary is click-free.
     /// </summary>
+    /// <summary>
+    ///     Synthesizes one of 3 seamless 24-second stereo Gothic musical tracks for adaptive crossfading:
+    ///     0 = Study/Shop (harpsichord arpeggio + warm cello pad),
+    ///     1 = Combat (driving baroque organ ostinato + pizzicato bass),
+    ///     2 = Boss/Crisis (intense cathedral organ + kettle-drum heartbeat + urgent upper strings).
+    /// </summary>
+    public static byte[] SynthGothicBgmTrack(int mood)
+    {
+        const float duration = 24.0f;
+        var count = (int)(AmbientSampleRate * duration);
+        var left = new float[count];
+        var right = new float[count];
+
+        // 8-bar D-minor baroque progression (3.0s per bar -> exact 24.0s seamless loop!)
+        // Dm -> Bb -> Gm -> A7 -> Dm -> C -> Bb -> A7
+        float[] bassHz = [73.42f, 58.27f, 98.00f, 55.00f, 73.42f, 65.41f, 58.27f, 55.00f];
+        float[][] chordNotes =
+        [
+            [293.66f, 349.23f, 440.00f, 587.33f],
+            [233.08f, 293.66f, 349.23f, 466.16f],
+            [196.00f, 233.08f, 293.66f, 392.00f],
+            [220.00f, 277.18f, 329.63f, 440.00f],
+            [293.66f, 349.23f, 440.00f, 523.25f],
+            [261.63f, 329.63f, 392.00f, 523.25f],
+            [233.08f, 293.66f, 349.23f, 440.00f],
+            [220.00f, 277.18f, 329.63f, 493.88f]
+        ];
+
+        var lpfL = new Biquad();
+        var lpfR = new Biquad();
+        var cutoff = mood == 0 ? 1550f : (mood == 1 ? 2250f : 2950f); // Biquad uses SampleRate -> scaled below
+        var srRatio = (float)SampleRate / AmbientSampleRate;
+        lpfL.SetLowPass(cutoff * srRatio, 0.72f);
+        lpfR.SetLowPass(cutoff * srRatio, 0.72f);
+
+        var arpRate = mood == 0 ? 2.0f : (mood == 1 ? 4.0f : 6.0f); // notes per second (divides 3.0s evenly!)
+
+        for (var i = 0; i < count; i++)
+        {
+            var t = i / (float)AmbientSampleRate;
+            var barFloat = t / 3.0f;
+            var barIdx = Math.Clamp((int)barFloat, 0, 7);
+            var barPos = barFloat - barIdx; // 0..1 within 3.0s bar
+            var barSmooth = MathF.Sin(MathF.Min(1f, barPos * 10f) * MathF.PI * 0.5f)
+                          * MathF.Sin(MathF.Min(1f, (1f - barPos) * 10f) * MathF.PI * 0.5f);
+
+            var root = bassHz[barIdx];
+            var chord = chordNotes[barIdx];
+
+            // Warm cathedral pad / pipe organ foundation
+            var swell = 0.72f + 0.28f * MathF.Sin(MathF.Tau * t / 6.0f);
+            var padL = (MathF.Sin(MathF.Tau * root * t) * 0.34f
+                      + MathF.Sin(MathF.Tau * root * 2f * t + 0.4f) * 0.20f
+                      + MathF.Sin(MathF.Tau * chord[0] * 0.5f * t) * 0.14f) * swell * (0.65f + 0.35f * barSmooth);
+            var padR = (MathF.Sin(MathF.Tau * root * t + 0.15f) * 0.34f
+                      + MathF.Sin(MathF.Tau * root * 2f * t + 0.9f) * 0.20f
+                      + MathF.Sin(MathF.Tau * chord[1] * 0.5f * t) * 0.14f) * swell * (0.65f + 0.35f * barSmooth);
+
+            // Baroque harpsichord / ostinato arpeggio
+            var stepFloat = t * arpRate;
+            var stepIdx = (int)stepFloat;
+            var stepFrac = stepFloat - stepIdx;
+            var noteHz = chord[stepIdx % 4] * (mood == 2 && (stepIdx % 8) >= 4 ? 1.5f : 1.0f);
+            var pluckEnv = MathF.Exp(-stepFrac * (mood == 0 ? 4.8f : 7.5f));
+            var pluck = (MathF.Sin(MathF.Tau * noteHz * t) * 0.65f
+                       + MathF.Sin(MathF.Tau * noteHz * 2f * t) * 0.26f
+                       + MathF.Sin(MathF.Tau * noteHz * 3f * t) * 0.12f) * pluckEnv;
+            var pan = (stepIdx % 2 == 0) ? 0.64f : 0.36f;
+            var pluckGain = mood == 0 ? 0.16f : (mood == 1 ? 0.21f : 0.24f);
+
+            var sL = padL + pluck * pluckGain * (1f - pan * 0.4f);
+            var sR = padR + pluck * pluckGain * (0.6f + pan * 0.4f);
+
+            // Combat & Boss rhythmic pulse / kettle-drum heartbeat
+            if (mood >= 1)
+            {
+                var beatHz = mood == 1 ? 1.3333334f : 2.0f; // 80 BPM combat, 120 BPM boss (divides 24s cleanly)
+                var beatPos = (t * beatHz) % 1.0f;
+                var drumEnv = MathF.Exp(-beatPos * (mood == 1 ? 14f : 11f));
+                var drumFreq = mood == 1 ? (62f + 28f * MathF.Exp(-beatPos * 24f)) : (54f + 42f * MathF.Exp(-beatPos * 18f));
+                var drum = MathF.Sin(MathF.Tau * drumFreq * beatPos / beatHz) * drumEnv * (mood == 1 ? 0.18f : 0.34f);
+                sL += drum;
+                sR += drum;
+            }
+
+            // Boss urgency shimmer harmonic layer
+            if (mood == 2)
+            {
+                var trem = 0.65f + 0.35f * MathF.Sin(MathF.Tau * 8.0f * t);
+                var highStr = MathF.Sin(MathF.Tau * chord[3] * t) * 0.09f * trem * barSmooth;
+                sL += highStr * 0.85f;
+                sR += highStr * 1.15f;
+            }
+
+            // Seamless loop edge crossfade safety (first & last 0.08s)
+            var edgeGain = 1f;
+            if (t < 0.08f) edgeGain = t / 0.08f;
+            else if (t > duration - 0.08f) edgeGain = (duration - t) / 0.08f;
+
+            left[i] = MathF.Tanh(lpfL.Process(sL) * 0.88f) * edgeGain * 0.82f;
+            right[i] = MathF.Tanh(lpfR.Process(sR) * 0.88f) * edgeGain * 0.82f;
+        }
+
+        var pcm = new byte[count * 4];
+        for (var i = 0; i < count; i++)
+        {
+            var sl = (short)(Math.Clamp(left[i], -1f, 1f) * 32767f);
+            var sr = (short)(Math.Clamp(right[i], -1f, 1f) * 32767f);
+            var o = i * 4;
+            pcm[o] = (byte)(sl & 0xFF);
+            pcm[o + 1] = (byte)((sl >> 8) & 0xFF);
+            pcm[o + 2] = (byte)(sr & 0xFF);
+            pcm[o + 3] = (byte)((sr >> 8) & 0xFF);
+        }
+        return pcm;
+    }
+
     public static byte[] SynthGothicAmbientLoop()
     {
         const float durationSec = 16f;

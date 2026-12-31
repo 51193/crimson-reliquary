@@ -3,24 +3,15 @@
 
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Origo Match-3 Demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Crimson Reliquary — 3D Gothic Match-3 Roguelike</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
     <link rel="shortcut icon" href="favicon.ico">
-    <!-- Start the big downloads before godot.js even runs; the dotnet.* files
-         are otherwise only discovered mid-boot. -->
     <script>
-        // Opt-in: fetch the .gz siblings the 2dog publish writes (engine, pack
-        // and _framework binaries) and inflate them in the page. For hosts that
-        // serve everything uncompressed. Publishing with
-        // TwoDogWebPrecompressKeepOriginals=false switches it on in the app
-        // bundle. A host that already content-encodes would compress them a
-        // second time.
         const TWODOG_PCK_GZ = false;
-        // The hints must name the files the engine fetches, or both download.
         const twodogGz = TWODOG_PCK_GZ && typeof DecompressionStream !== 'undefined';
         for (const file of ['godot.wasm', 'godot.pck']) {
             const hint = document.createElement('link');
@@ -35,19 +26,20 @@
     <link rel="modulepreload" href="_framework/dotnet.runtime.js">
     <link rel="modulepreload" href="_framework/dotnet.native.js">
     <style>
-        html,
-        body,
-        #canvas {
+        html, body, #canvas {
             margin: 0;
             padding: 0;
             border: 0;
+            width: 100%;
+            height: 100%;
         }
 
         body {
-            color: white;
-            background-color: black;
+            color: #f2e4cf;
+            background-color: #09060b;
             overflow: hidden;
             touch-action: none;
+            font-family: Georgia, 'Palatino Linotype', 'Times New Roman', serif;
         }
 
         #canvas {
@@ -58,8 +50,6 @@
             outline: none;
         }
 
-        /* Painted above #status (which JavaScript would otherwise remove) so
-           the message is visible when scripts are disabled. */
         noscript {
             position: absolute;
             inset: 0;
@@ -67,237 +57,307 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            background-color: #242424;
-            font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+            background: radial-gradient(circle at 50% 35%, #2a0d16 0%, #09060b 75%);
+            color: #f2e4cf;
+            font-size: 1.05rem;
+            padding: 2rem;
+            text-align: center;
         }
 
         #status {
             position: absolute;
             inset: 0;
-            background-color: #242424;
+            background:
+                radial-gradient(circle at 50% 34%, rgba(155, 24, 42, 0.34) 0%, rgba(32, 10, 18, 0.65) 40%, #08050a 78%);
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            gap: 1.5rem;
+            gap: 1.05rem;
+            padding: 1.5rem;
+            box-sizing: border-box;
         }
 
-        #status-splash {
-            width: clamp(96px, 22vmin, 200px);
-            height: auto;
-            animation: status-splash-pulse 2.4s ease-in-out infinite;
+        .crest-wrap {
+            position: relative;
+            width: clamp(86px, 16vmin, 136px);
+            height: clamp(86px, 16vmin, 136px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            filter: drop-shadow(0 0 22px rgba(205, 38, 60, 0.45));
+            animation: crest-breathe 2.8s ease-in-out infinite;
         }
 
-        @keyframes status-splash-pulse {
-
-            0%,
-            100% {
-                opacity: 1;
-            }
-
-            50% {
-                opacity: .55;
-            }
+        @keyframes crest-breathe {
+            0%, 100% { transform: scale(1); opacity: 0.96; }
+            50% { transform: scale(1.04); opacity: 0.78; }
         }
 
-        @media (prefers-reduced-motion: reduce) {
-            #status-splash {
-                animation: none;
-            }
+        .title-main {
+            font-size: clamp(1.45rem, 4.2vw, 2.35rem);
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #f6e3be;
+            text-shadow: 0 2px 18px rgba(210, 42, 58, 0.55), 0 1px 0 #1c0c10;
+            margin: 0;
+            text-align: center;
+        }
+
+        .title-sub {
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            font-size: clamp(0.75rem, 1.5vw, 0.92rem);
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: #c89f86;
+            margin: -0.45rem 0 0.25rem;
+            text-align: center;
         }
 
         #status-bar {
             position: relative;
-            width: min(60%, 320px);
-            height: 6px;
-            border-radius: 3px;
+            width: min(74%, 380px);
+            height: 8px;
+            border-radius: 999px;
             overflow: hidden;
-            background-color: #4a4a4a;
+            background: rgba(255, 224, 194, 0.10);
+            border: 1px solid rgba(218, 168, 92, 0.42);
+            box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.75);
             display: none;
         }
 
-        /* Kept for screen readers, which announce an indeterminate progress as busy. */
         #status-progress {
             position: absolute;
             inset: 0;
             opacity: 0;
         }
 
-        /* Engine startup blocks the page for seconds, freezing a native progress bar;
-           a transform animation runs on the compositor and keeps moving. */
-        #status-bar::after {
-            content: '';
+        #status-fill {
             position: absolute;
-            inset: 0;
-            width: 30%;
-            background-color: #e0e0e0;
-            animation: status-busy 1.2s ease-in-out infinite;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 8%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #8b1424 0%, #d93444 55%, #f4be68 100%);
+            box-shadow: 0 0 12px rgba(235, 76, 86, 0.7);
+            transition: width 0.22s ease-out;
+        }
+
+        #status-bar.indeterminate #status-fill {
+            width: 34%;
+            animation: status-busy 1.3s ease-in-out infinite;
         }
 
         @keyframes status-busy {
-            from {
-                transform: translateX(-100%);
-            }
+            from { transform: translateX(-110%); }
+            to { transform: translateX(320%); }
+        }
 
-            to {
-                transform: translateX(340%);
-            }
+        #status-label {
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            font-size: 0.84rem;
+            color: #e4c9a0;
+            letter-spacing: 0.05em;
+            min-height: 1.2em;
+        }
+
+        #status-tip {
+            max-width: min(84%, 520px);
+            text-align: center;
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            font-size: 0.82rem;
+            line-height: 1.5;
+            color: #bfa69b;
+            background: rgba(24, 12, 18, 0.72);
+            border: 1px solid rgba(196, 148, 86, 0.24);
+            border-radius: 6px;
+            padding: 0.6rem 1rem;
+            margin-top: 0.25rem;
+        }
+
+        .powered-footer {
+            position: absolute;
+            bottom: 14px;
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            font-size: 0.72rem;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: rgba(212, 182, 142, 0.56);
         }
 
         #status-notice {
-            background-color: #5b3943;
+            background-color: #3a121c;
             border-radius: 0.5rem;
-            border: 1px solid #9b3943;
-            color: #e0e0e0;
-            font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-            line-height: 1.3;
-            margin: 0 2rem;
-            overflow: hidden;
-            padding: 1rem;
+            border: 1px solid #c94658;
+            color: #f8e7dc;
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            line-height: 1.45;
+            margin: 0 1.5rem;
+            padding: 1rem 1.25rem;
             text-align: center;
-            /* Failure notices carry meaningful newlines (missing-feature lists). */
-            white-space: pre-line;
-            z-index: 1;
+            max-width: 540px;
             display: none;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .crest-wrap { animation: none; }
         }
     </style>
 </head>
 
 <body>
-    <canvas id="canvas">
-        Your browser does not support the canvas tag.
-    </canvas>
+    <canvas id="canvas">Your browser does not support the canvas tag.</canvas>
 
-    <noscript>
-        Your browser does not support JavaScript.
-    </noscript>
+    <noscript>JavaScript is required to run Crimson Reliquary.</noscript>
 
     <div id="status">
-        <!-- Set src to splash.svg, splash.png, or splash.webp to choose the image format. -->
-        <img id="status-splash" src="splash.svg" alt="Loading">
-        <div id="status-bar"><progress id="status-progress" aria-label="Loading progress"></progress></div>
-        <div id="status-notice" role="alert"></div>
+        <div class="crest-wrap" aria-hidden="true">
+            <svg viewBox="0 0 120 120" width="100%" height="100%">
+                <defs>
+                    <radialGradient id="bloodMoon" cx="42%" cy="38%" r="58%">
+                        <stop offset="0%" stop-color="#ff6b6b" />
+                        <stop offset="52%" stop-color="#a81628" />
+                        <stop offset="100%" stop-color="#36060e" />
+                    </radialGradient>
+                </defs>
+                <circle cx="60" cy="60" r="52" fill="none" stroke="#d8a856" stroke-width="2" opacity="0.7" />
+                <circle cx="60" cy="60" r="44" fill="url(#bloodMoon)" stroke="#f0c878" stroke-width="1.5" />
+                <path d="M60 18 L74 52 L60 102 L46 52 Z" fill="rgba(255,235,205,0.16)" stroke="#f2cc7c" stroke-width="1.4" />
+                <polygon points="60,34 76,60 60,86 44,60" fill="rgba(16,6,12,0.55)" stroke="#ffd68a" stroke-width="1.8" />
+                <circle cx="60" cy="60" r="6" fill="#ffcf76" />
+            </svg>
+        </div>
+        <h1 class="title-main">Crimson Reliquary</h1>
+        <div class="title-sub">3D Gothic Match-3 Horde Roguelike</div>
+        <div id="status-bar" class="indeterminate">
+            <div id="status-fill"></div>
+            <progress id="status-progress"></progress>
+        </div>
+        <div id="status-label">Awakening the Sanctum...</div>
+        <div id="status-tip">Tip: Match 4+ or L/T shapes to forge Line Lasers, Bombs, and Color Bombs that devastate the horde.</div>
+        <div id="status-notice"></div>
+        <div class="powered-footer">Powered by Origo Runtime</div>
     </div>
 
     <script src="godot.js"></script>
     <script>
         const GODOT_CONFIG = {
-            'args': [],
-            'canvasResizePolicy': 2,
-            'ensureCrossOriginIsolationHeaders': false,
-            'executable': 'godot',
-            'experimentalVK': false,
-            'focusCanvas': true,
-            'gdextensionLibs': []
+            "args": [],
+            "canvasResizePolicy": 2,
+            "ensureCrossOriginIsolationHeaders": false,
+            "executable": "godot",
+            "experimentalVK": false,
+            "fileSizes": {},
+            "focusCanvas": true,
+            "gdextensionLibs": [],
+            "renderingDriver": "opengl3",
         };
-        // Publishing sets this from WasmEnableThreads in the deployed copy.
         const GODOT_THREADS_ENABLED = false;
 
         (function () {
             performance.mark('2dog:boot');
-
             const statusOverlay = document.getElementById('status');
             const statusBar = document.getElementById('status-bar');
+            const statusFill = document.getElementById('status-fill');
+            const statusProgress = document.getElementById('status-progress');
+            const statusLabel = document.getElementById('status-label');
+            const statusTip = document.getElementById('status-tip');
             const statusNotice = document.getElementById('status-notice');
+
+            const TIPS = [
+                'Tip: Match 4+ or L/T shapes to forge Line Lasers, Bombs, and Color Bombs.',
+                'Tip: Each gem color empowers a matching Mercenary — Amethyst matches trigger Synergy Bursts!',
+                'Tip: Pair matching Weapons and Relics in the Black Market to evolve devastating Super Weapons.',
+                'Tip: Watch for crimson Boss Ritual runes on the board — match inside them to interrupt and stun!',
+                'Tip: Press Tab in combat to inspect your active build, weapon evolutions, and color synergies.'
+            ];
+            let tipIdx = Math.floor(Math.random() * TIPS.length);
+            statusTip.textContent = TIPS[tipIdx];
+            const tipTimer = setInterval(() => {
+                tipIdx = (tipIdx + 1) % TIPS.length;
+                statusTip.textContent = TIPS[tipIdx];
+            }, 4200);
 
             let initializing = true;
             let statusMode = '';
 
             function setStatusMode(mode) {
-                if (statusMode === mode || !initializing) {
-                    return;
-                }
+                if (statusMode === mode || !initializing) return;
                 if (mode === 'hidden') {
+                    clearInterval(tipTimer);
                     statusOverlay.remove();
                     initializing = false;
                     return;
                 }
+                statusOverlay.style.visibility = 'visible';
                 statusBar.style.display = mode === 'progress' ? 'block' : 'none';
                 statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
                 statusMode = mode;
             }
 
+            function setStatusNotice(text) {
+                while (statusNotice.lastChild) statusNotice.removeChild(statusNotice.lastChild);
+                text.split('\n').forEach((line) => {
+                    statusNotice.appendChild(document.createTextNode(line));
+                    statusNotice.appendChild(document.createElement('br'));
+                });
+            }
+
             function displayFailureNotice(err) {
+                clearInterval(tipTimer);
                 console.error(err);
-                statusNotice.textContent = typeof err?.message === 'string' ? err.message : String(err);
+                if (err instanceof Error) setStatusNotice(err.message);
+                else if (typeof err === 'string') setStatusNotice(err);
+                else setStatusNotice('An unknown error occurred while starting Crimson Reliquary.');
                 setStatusMode('notice');
                 initializing = false;
             }
 
             let downloadsDone = false;
-
-            function reportProgress(current, total) {
-                if (!downloadsDone && total > 0 && current >= total) {
-                    downloadsDone = true;
-                    performance.mark('2dog:downloads-done');
+            function engineProgress(current, total) {
+                if (current > 0 && total > 0) {
+                    const pct = Math.min(99, Math.round((current / total) * 100));
+                    statusBar.classList.remove('indeterminate');
+                    statusFill.style.width = Math.max(8, pct) + '%';
+                    statusProgress.value = current;
+                    statusProgress.max = total;
+                    const mbCur = (current / 1048576).toFixed(1);
+                    const mbTot = (total / 1048576).toFixed(1);
+                    statusLabel.textContent = pct >= 99
+                        ? 'Initializing 3D Sanctum & Audio...'
+                        : `Unsealing Reliquary... ${pct}% (${mbCur} / ${mbTot} MB)`;
+                    if (!downloadsDone && current >= total) {
+                        downloadsDone = true;
+                        performance.mark('2dog:downloads-done');
+                    }
+                } else {
+                    statusBar.classList.add('indeterminate');
+                    statusProgress.removeAttribute('value');
+                    statusProgress.removeAttribute('max');
+                    statusLabel.textContent = 'Awakening the Sanctum...';
                 }
             }
 
-            // The gz pack path re-points this at a merged reporter.
-            let engineProgress = reportProgress;
-
             function startWithGzPack(fileSizes, makeEngine) {
-                // A rejected probe (network error, service worker failure)
-                // falls back to the uncompressed pack exactly like a 404.
-                return fetch('godot.pck.gz').catch(() => null).then((response) => {
-                    if (!response || !response.ok || !response.body) {
-                        console.warn('2dog: godot.pck.gz unavailable, falling back to godot.pck');
-                        return makeEngine('').startGame({});
-                    }
+                return fetch('godot.pck.gz').then((response) => {
+                    if (!response.ok) return makeEngine('').startGame({});
                     const engine = makeEngine('.gz');
-                    // The engine only downloads the wasm here; this page fetches
-                    // and inflates the pack, merging both into one download
-                    // timing (compressed pack bytes against its Content-Length).
-                    let pckLoaded = 0;
-                    let wasmLoaded = 0;
-                    let wasmTotal = fileSizes['godot.wasm'] || 0;
-                    const pckTotal = Number(response.headers.get('Content-Length')) || 0;
-                    const report = () => reportProgress(wasmLoaded + pckLoaded,
-                        wasmTotal > 0 && pckTotal > 0 ? wasmTotal + pckTotal : 0);
-                    engineProgress = (current, total) => {
-                        wasmLoaded = current;
-                        if (total > 0) wasmTotal = total;
-                        report();
-                    };
-                    const counted = new TransformStream({
+                    const total = fileSizes['godot.pck.gz'] || Number(response.headers.get('Content-Length')) || 0;
+                    let loaded = 0;
+                    const body = total > 0 ? response.body.pipeThrough(new TransformStream({
                         transform(chunk, controller) {
-                            pckLoaded += chunk.byteLength;
-                            report();
+                            loaded += chunk.byteLength;
+                            engineProgress(loaded, total);
                             controller.enqueue(chunk);
                         },
-                    });
-                    const pack = new Response(
-                        response.body.pipeThrough(counted).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+                    })) : response.body;
+                    const pack = new Response(body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
                     return Promise.all([
                         engine.init(GODOT_CONFIG['executable']),
                         pack.then((buffer) => engine.preloadFile(buffer, 'godot.pck')),
                     ]).then(() => engine.start({ 'args': ['--main-pack', 'godot.pck'].concat(GODOT_CONFIG['args']) }));
                 });
-            }
-
-            function reportTimings() {
-                performance.mark('2dog:first-frame');
-                const total = performance.measure('2dog:total', '2dog:boot', '2dog:first-frame').duration;
-                let text = '2dog: first frame ' + Math.round(total) + ' ms after boot';
-                if (downloadsDone) {
-                    const tail = performance.measure('2dog:tail', '2dog:downloads-done', '2dog:first-frame').duration;
-                    text += ' (' + Math.round(total - tail) + ' ms downloading, ' + Math.round(tail) + ' ms starting)';
-                }
-                console.log(text);
-                // Detail table on demand (?2dog-timing). transferSize reads 0
-                // for memory-cache hits - measure with caching disabled.
-                if (!new URLSearchParams(location.search).has('2dog-timing')) {
-                    return;
-                }
-                const rows = performance.getEntriesByType('resource')
-                    .filter((entry) => entry.transferSize > 100000)
-                    .sort((a, b) => b.transferSize - a.transferSize)
-                    .map((entry) => ({
-                        file: entry.name.replace(/.*\//, ''),
-                        'wire kB': Math.round(entry.transferSize / 1000),
-                        ms: Math.round(entry.duration),
-                    }));
-                if (rows.length) console.table(rows);
             }
 
             const missing = Engine.getMissingFeatures({
@@ -306,27 +366,17 @@
             });
 
             if (missing.length !== 0) {
-                const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-                displayFailureNotice(missingMsg + missing.join('\n'));
+                displayFailureNotice('WebGL 2 / WebAssembly features required to run Crimson Reliquary are unavailable:\n' + missing.join('\n'));
                 return;
             }
 
-            // Exact sizes written by the publish split the first-frame timing
-            // into downloading and starting (Content-Length is the compressed
-            // size on hosts that gzip, so headers lie).
             fetch('twodog.sizes.json')
                 .then((response) => (response.ok ? response.json() : {}))
                 .catch(() => ({}))
                 .then((fileSizes) => {
-                    // The suffix decides which files the engine fetches, so
-                    // the Engine is only constructed after the pack probe has
-                    // picked a path - a '.gz'-configured engine in the
-                    // fallback would re-request the sibling that just 404'd.
                     const makeEngine = (suffix) => {
                         GODOT_CONFIG['fileSizes'] = fileSizes;
                         GODOT_CONFIG['onProgress'] = (current, total) => engineProgress(current, total);
-                        // Newer engines also inflate .gz siblings themselves
-                        // (godot.wasm.gz included); older ones ignore this key.
                         GODOT_CONFIG['precompressedSuffix'] = suffix;
                         return new Engine(GODOT_CONFIG);
                     };
@@ -334,10 +384,8 @@
                     const started = twodogGz
                         ? startWithGzPack(fileSizes, makeEngine)
                         : makeEngine('').startGame({});
-                    // Engines that report frames keep the splash over the first four complete frames.
                     if (Engine.reportsFrames) {
                         const onFrame = (event) => {
-                            if (event.detail === 1) reportTimings();
                             if (event.detail > 4) {
                                 window.removeEventListener('2dog:frame', onFrame);
                                 setStatusMode('hidden');
@@ -349,10 +397,7 @@
                             displayFailureNotice(err);
                         });
                     }
-                    return started.then(() => {
-                        reportTimings();
-                        setStatusMode('hidden');
-                    }, displayFailureNotice);
+                    return started.then(() => setStatusMode('hidden'), displayFailureNotice);
                 })
                 .catch(displayFailureNotice);
         }());

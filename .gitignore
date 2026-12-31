@@ -9,3 +9,4 @@ dist/
 *.suo
 *.log
 .DS_Store
+.godot-home*/

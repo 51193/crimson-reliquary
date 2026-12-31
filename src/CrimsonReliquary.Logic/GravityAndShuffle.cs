@@ -201,6 +201,75 @@ public static class GravityAndShuffle
         return fresh;
     }
 
+    /// <summary>
+    ///     Finds a deterministic valid swap for the idle hint system. Prioritizes moves that touch
+    ///     <paramref name="priorityRow" /> (e.g. an active Boss Blood Ritual row), then special-tile
+    ///     combos, then the best standard match swap. Returns null if no valid move exists.
+    /// </summary>
+    public static (CellPos A, CellPos B)? FindHintSwap(TileCell?[,] grid, int priorityRow = -1, Func<CellPos, bool>? isLocked = null)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+
+        (CellPos A, CellPos B)? best = null;
+        var bestScore = int.MinValue;
+
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var posA = new CellPos(x, y);
+                if (grid[x, y] is not { } a || (isLocked is not null && isLocked(posA)))
+                    continue;
+
+                if (x + 1 < width && grid[x + 1, y] is { } right && (isLocked is null || !isLocked(new CellPos(x + 1, y))))
+                {
+                    var posB = new CellPos(x + 1, y);
+                    if (IsSwapValid(grid, posA, a, posB, right))
+                    {
+                        var score = ScoreHintCandidate(posA, a, posB, right, priorityRow);
+                        if (score > bestScore)
+                        {
+                            bestScore = score;
+                            best = (posA, posB);
+                        }
+                    }
+                }
+
+                if (y + 1 < height && grid[x, y + 1] is { } up && (isLocked is null || !isLocked(new CellPos(x, y + 1))))
+                {
+                    var posB = new CellPos(x, y + 1);
+                    if (IsSwapValid(grid, posA, a, posB, up))
+                    {
+                        var score = ScoreHintCandidate(posA, a, posB, up, priorityRow);
+                        if (score > bestScore)
+                        {
+                            bestScore = score;
+                            best = (posA, posB);
+                        }
+                    }
+                }
+            }
+        }
+
+        return best;
+    }
+
+    private static int ScoreHintCandidate(CellPos posA, TileCell a, CellPos posB, TileCell b, int priorityRow)
+    {
+        var score = 10;
+        if (priorityRow >= 0 && (posA.Y == priorityRow || posB.Y == priorityRow))
+            score += 200;
+        if (a.Special == SpecialKind.ColorBomb || b.Special == SpecialKind.ColorBomb)
+            score += 90;
+        else if (a.Special != SpecialKind.None && b.Special != SpecialKind.None)
+            score += 80;
+        else if (a.Special != SpecialKind.None || b.Special != SpecialKind.None)
+            score += 35;
+        return score;
+    }
+
     private static bool IsSwapValid(TileCell?[,] grid, CellPos posA, TileCell tileA, CellPos posB, TileCell tileB)
     {
         if (tileA.Color == Match3Keys.BloodstoneColor || tileB.Color == Match3Keys.BloodstoneColor)

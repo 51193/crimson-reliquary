@@ -34,8 +34,34 @@ public partial class Match3Hud : CanvasLayer
     private Button _newRunBtn = null!;
     private Button _autoSaveBtn = null!;
     private Button _slotsToggleBtn = null!;
+    private Button _buildBtn = null!;
     private Button _pauseBtn = null!;
     private Button _muteBtn = null!;
+    private Control _buildOverlay = null!;
+    private Label _buildTitleLabel = null!;
+    private Label _buildLegendLabel = null!;
+    private RichTextLabel _buildLeftLabel = null!;
+    private RichTextLabel _buildRightLabel = null!;
+    private Button _buildCloseBtn = null!;
+    private bool _buildCodexOpen;
+    private PanelContainer _ritualBannerPanel = null!;
+    private Label _ritualBannerLabel = null!;
+    private ProgressBar _ritualBannerBar = null!;
+    private PanelContainer _toastPanel = null!;
+    private Label _toastLabel = null!;
+    private float _toastTimer;
+    private PanelContainer _comboCalloutPanel = null!;
+    private Label _comboCalloutLabel = null!;
+    private float _comboCalloutTimer;
+    private int _lastShownCombo;
+    private int _lastRitualOutcomeSeq;
+    private int _lastFeatSeq;
+    private Label _volMasterLabel = null!;
+    private Label _volSfxLabel = null!;
+    private Label _volBgmLabel = null!;
+    private HSlider _volMasterSlider = null!;
+    private HSlider _volSfxSlider = null!;
+    private HSlider _volBgmSlider = null!;
     private Button _fullscreenBtn = null!;
     private Button _pauseBgmBtn = null!;
     private Button _menuBtn = null!;
@@ -133,6 +159,7 @@ public partial class Match3Hud : CanvasLayer
     }
 
     /// <inheritdoc />
+    /// <inheritdoc />
     public override void _Ready()
     {
         SyncLanguagePreference();
@@ -177,6 +204,7 @@ public partial class Match3Hud : CanvasLayer
     /// <inheritdoc />
     public override void _ExitTree()
     {
+        Match3InputController.BuildCodexToggleRequested -= OnToggleBuildCodex;
         _entry.Context.Persistence.Save.SaveCompleted -= OnPersistenceChanged;
         _entry.Context.Persistence.Save.LoadCompleted -= OnPersistenceChanged;
         _entry.Runtime.SessionManager.ForegroundSessionChanged -= OnForegroundSessionChanged;
@@ -298,6 +326,7 @@ public partial class Match3Hud : CanvasLayer
         box.AddChild(actionRow);
 
         // Sleek 4-button commercial utility strip (Archives | Audio | Fullscreen | Pause) — New Run, Quick Save & Main Menu live safely inside the dropdown & Pause Menu!
+        _buildBtn = AddToolbarButton(actionRow, string.Empty, OnToggleBuildCodex);
         _slotsToggleBtn = AddToolbarButton(actionRow, string.Empty, OnToggleSlotsPressed);
         _muteBtn = AddToolbarButton(actionRow, string.Empty, OnToggleMutePressed);
         _fullscreenBtn = AddToolbarButton(actionRow, string.Empty, OnToggleFullscreenPressed);
@@ -938,6 +967,28 @@ public partial class Match3Hud : CanvasLayer
         buttons.AddThemeConstantOverride("separation", 10);
         box.AddChild(buttons);
 
+        var volGrid = new GridContainer { Columns = 2 };
+        volGrid.AddThemeConstantOverride("h_separation", 12);
+        volGrid.AddThemeConstantOverride("v_separation", 6);
+        box.AddChild(volGrid);
+        box.MoveChild(volGrid, box.GetChildCount() - 2);
+
+        (_volMasterLabel, _volMasterSlider) = AddVolumeRow(volGrid, Match3AudioManager.MasterVolume, v =>
+        {
+            Match3AudioManager.MasterVolume = v;
+            _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemMasterVolumeKey, v);
+        });
+        (_volSfxLabel, _volSfxSlider) = AddVolumeRow(volGrid, Match3AudioManager.SfxVolume, v =>
+        {
+            Match3AudioManager.SfxVolume = v;
+            _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemSfxVolumeKey, v);
+        });
+        (_volBgmLabel, _volBgmSlider) = AddVolumeRow(volGrid, Match3AudioManager.BgmVolume, v =>
+        {
+            Match3AudioManager.BgmVolume = v;
+            _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemBgmVolumeKey, v);
+        });
+
         _pauseResumeBtn = AddButton(buttons, string.Empty, OnTogglePausePressed);
         GothicUiTheme.ApplyCrimsonPrimaryButton(_pauseResumeBtn);
         _pauseBgmBtn = AddButton(buttons, string.Empty, OnToggleBgmPressed);
@@ -951,7 +1002,14 @@ public partial class Match3Hud : CanvasLayer
         _newRunBtn.Text = Match3Loc.Tr(_lang, "hud.new_run");
         _autoSaveBtn.Text = Match3Loc.Tr(_lang, "hud.auto_save");
         _slotsToggleBtn.Text = Match3Loc.FormatForPlatform($"{Match3Loc.Tr(_lang, "hud.slots")} {(_slotsExpanded ? "▴" : "▾")}");
+        _buildBtn.Text = Match3Loc.Tr(_lang, "hud.build");
         _pauseBtn.Text = Match3Loc.Tr(_lang, "hud.pause");
+        _buildTitleLabel.Text = Match3Loc.Tr(_lang, "build.title");
+        _buildLegendLabel.Text = Match3Loc.FormatForPlatform(Match3Loc.Tr(_lang, "build.gem_legend"));
+        _buildCloseBtn.Text = Match3Loc.Tr(_lang, "build.close");
+        _volMasterLabel.Text = Match3Loc.Tr(_lang, "pause.vol_master");
+        _volSfxLabel.Text = Match3Loc.Tr(_lang, "pause.vol_sfx");
+        _volBgmLabel.Text = Match3Loc.Tr(_lang, "pause.vol_bgm");
         _muteBtn.Text = Match3Loc.Tr(_lang, Match3AudioManager.IsMuted ? "hud.sfx_off" : "hud.sfx_on");
         _pauseBgmBtn.Text = Match3Loc.Tr(_lang, Match3AudioManager.IsBgmMuted ? "pause.bgm_off" : "pause.bgm_on");
         RefreshFullscreenButtonLabel();
@@ -1247,6 +1305,122 @@ public partial class Match3Hud : CanvasLayer
                 _victorySummaryLabel.Text = summary;
         }
 
+        // ── Adaptive BGM Mood ─────────────────────────────────────────
+        var ritualRow = EntityDataReader.ReadInt(battle, Match3Keys.BattleBossRitualRow, -1);
+        var enemiesList = BattleRules.DeserializeEnemies(EntityDataReader.ReadString(battle, Match3Keys.BattleEnemiesJson));
+        var hasLiveBoss = false;
+        var minDist = float.MaxValue;
+        foreach (var e in enemiesList)
+        {
+            if (e.IsBoss) hasLiveBoss = true;
+            if (e.Distance < minDist) minDist = e.Distance;
+        }
+
+        if (menuPose > 0.25f || shopOpen || !started || gameOver || victory)
+            Match3AudioManager.SetBgmMood(BgmMood.Study);
+        else if (hasLiveBoss || ritualRow >= 0 || minDist < 2.65f)
+            Match3AudioManager.SetBgmMood(BgmMood.Boss);
+        else
+            Match3AudioManager.SetBgmMood(BgmMood.Combat);
+
+        // ── Boss Blood Ritual Banner & Interrupt Feedback ─────────────
+        var showRitual = ritualRow >= 0 && started && !gameOver && !victory && !shopOpen && menuPose < 0.08f;
+        _ritualBannerPanel.Visible = showRitual;
+        if (showRitual)
+        {
+            var rTimer = MathF.Max(0f, EntityDataReader.ReadFloat(battle, Match3Keys.BattleBossRitualTimer));
+            var rDur = MathF.Max(0.1f, EntityDataReader.ReadFloat(battle, Match3Keys.BattleBossRitualDuration, 5.5f));
+            _ritualBannerLabel.Text = Match3Loc.FormatForPlatform(string.Format(
+                CultureInfo.InvariantCulture,
+                Match3Loc.Tr(_lang, "boss.ritual.banner"),
+                ritualRow + 1,
+                rTimer));
+            _ritualBannerBar.Value = Mathf.Clamp(rTimer / rDur * 100f, 0f, 100f);
+        }
+
+        var outcomeSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleBossRitualOutcomeSeq);
+        if (outcomeSeq > _lastRitualOutcomeSeq)
+        {
+            _lastRitualOutcomeSeq = outcomeSeq;
+            var outcome = EntityDataReader.ReadInt(battle, Match3Keys.BattleBossRitualOutcome);
+            if (outcome == 1)
+                ShowToast(Match3Loc.Tr(_lang, "boss.ritual.interrupted"), new Color(1.0f, 0.84f, 0.30f), 3.0f);
+            else if (outcome == 2)
+                ShowToast(Match3Loc.Tr(_lang, "boss.ritual.failed"), new Color(1.0f, 0.34f, 0.42f), 2.8f);
+        }
+        else if (outcomeSeq < _lastRitualOutcomeSeq)
+        {
+            _lastRitualOutcomeSeq = outcomeSeq;
+        }
+
+        // ── Feat Unlocked Toast ───────────────────────────────────────
+        var featSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleFeatSeq);
+        if (featSeq > _lastFeatSeq)
+        {
+            _lastFeatSeq = featSeq;
+            var featId = EntityDataReader.ReadString(battle, Match3Keys.BattleLastFeatId);
+            if (FeatsCatalog.Find(featId) is { } fDef)
+            {
+                var fName = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal) ? fDef.NameEn : fDef.NameZh;
+                ShowToast(string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "feat.unlocked"), fName), GothicUiTheme.BrightGold, 3.8f);
+                Match3AudioManager.Play(Match3Sfx.ShopEvolve, 1.08f);
+            }
+        }
+        else if (featSeq < _lastFeatSeq)
+        {
+            _lastFeatSeq = featSeq;
+        }
+
+        if (_toastTimer > 0f)
+        {
+            _toastTimer = MathF.Max(0f, _toastTimer - (float)GetProcessDeltaTime());
+            _toastPanel.Visible = _toastTimer > 0f && menuPose < 0.08f;
+            var alpha = _toastTimer < 0.45f ? _toastTimer / 0.45f : 1f;
+            _toastPanel.Modulate = new Color(1f, 1f, 1f, alpha);
+        }
+        else
+        {
+            _toastPanel.Visible = false;
+        }
+
+        // ── Combo Callout Pop ─────────────────────────────────────────
+        var liveCombo = EntityDataReader.ReadInt(board, Match3Keys.BoardCombo);
+        if (liveCombo >= 3 && liveCombo > _lastShownCombo && menuPose < 0.08f)
+        {
+            _lastShownCombo = liveCombo;
+            var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
+            var tierText = liveCombo >= 7
+                ? (isEn ? $"CATACLYSM x{liveCombo}!" : $"天崩连爆 x{liveCombo}!")
+                : (liveCombo >= 5
+                    ? (isEn ? $"CRIMSON CASCADE x{liveCombo}!" : $"猩红狂潮 x{liveCombo}!")
+                    : (isEn ? $"CHAIN x{liveCombo}!" : $"连锁 x{liveCombo}!"));
+            _comboCalloutLabel.Text = Match3Loc.FormatForPlatform(tierText);
+            _comboCalloutLabel.AddThemeColorOverride("font_color", liveCombo >= 6 ? new Color(1.0f, 0.38f, 0.86f) : GothicUiTheme.BrightGold);
+            _comboCalloutTimer = 1.35f;
+        }
+        else if (liveCombo < 2)
+        {
+            _lastShownCombo = 0;
+        }
+
+        if (_comboCalloutTimer > 0f)
+        {
+            _comboCalloutTimer = MathF.Max(0f, _comboCalloutTimer - (float)GetProcessDeltaTime());
+            _comboCalloutPanel.Visible = _comboCalloutTimer > 0f && menuPose < 0.08f && !shopOpen && !gameOver && !victory;
+            var alpha = _comboCalloutTimer < 0.35f ? _comboCalloutTimer / 0.35f : 1f;
+            _comboCalloutPanel.Modulate = new Color(1f, 1f, 1f, alpha);
+        }
+        else
+        {
+            _comboCalloutPanel.Visible = false;
+        }
+
+        if (menuPose > 0.08f || gameOver || victory)
+            _buildCodexOpen = false;
+        _buildOverlay.Visible = _buildCodexOpen && menuPose < 0.08f;
+        if (_buildOverlay.Visible)
+            RefreshBuildCodexContent(battle);
+
         var canPause = !gameOver && !victory && !_draftOverlay.Visible && !shopOpen && menuPose < 0.08f;
         _pauseBtn.Disabled = !canPause;
         _pauseBtn.Text = Match3Loc.Tr(_lang, paused ? "hud.resume" : "hud.pause");
@@ -1287,10 +1461,14 @@ public partial class Match3Hud : CanvasLayer
         var fullSummary = Match3Loc.FormatForPlatform(
             $"{baseSummary}\nA{ascension} · {Match3Loc.Tr(_lang, "summary.weapons")}: {weaponText}");
 
+        var classDef = StarterClassCatalog.Resolve(EntityDataReader.ReadString(battle, Match3Keys.BattleClassId));
+        var dailyDate = EntityDataReader.ReadString(battle, Match3Keys.BattleDailyDate) ?? string.Empty;
+        var dailyTag = string.IsNullOrEmpty(dailyDate) ? string.Empty : $" | DAILY {dailyDate}";
+        var interrupted = EntityDataReader.ReadInt(battle, Match3Keys.BattleRitualsInterrupted);
         var outcome = isVictory ? "VICTORY" : "DEFEAT";
         _lastRunReportText =
-            $"[Origo 3D Blood Moon Match-3 | {outcome} | A{ascension}]\n" +
-            $"Stage {stage} | Score {score} | Kills {kills} | Best Combo x{bestCombo} | Augments {ownedCount}\n" +
+            $"[Crimson Reliquary | {outcome} | {classDef.NameEn} | A{ascension}{dailyTag}]\n" +
+            $"Stage {stage} | Score {score} | Kills {kills} | Best Combo x{bestCombo} | Rituals Broken {interrupted} | Augments {ownedCount}\n" +
             $"Weapons: {weaponText}";
 
         return fullSummary;
@@ -2022,12 +2200,335 @@ public partial class Match3Hud : CanvasLayer
 
     private static string GetMeta(SaveMetaDataEntry entry, string key) =>
         entry.MetaData.TryGetValue(key, out var val) ? val : "?";
+    private static (Label Label, HSlider Slider) AddVolumeRow(GridContainer grid, float initial, Action<float> onChanged)
+    {
+        var lbl = new Label { VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new Vector2(88, 22) };
+        lbl.AddThemeFontSizeOverride("font_size", 13);
+        lbl.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
+        grid.AddChild(lbl);
+
+        var slider = new HSlider
+        {
+            MinValue = 0.0,
+            MaxValue = 1.0,
+            Step = 0.05,
+            Value = initial,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(210, 22)
+        };
+        slider.ValueChanged += val => onChanged((float)val);
+        grid.AddChild(slider);
+        return (lbl, slider);
+    }
+
+    private void LoadAudioVolumesFromBlackboard()
+    {
+        var bb = _entry.Context.State.SystemBlackboard;
+        if (bb.TryGet<float>(Match3Keys.SystemMasterVolumeKey, out var vm))
+            Match3AudioManager.MasterVolume = vm;
+        if (bb.TryGet<float>(Match3Keys.SystemSfxVolumeKey, out var vs))
+            Match3AudioManager.SfxVolume = vs;
+        if (bb.TryGet<float>(Match3Keys.SystemBgmVolumeKey, out var vb))
+            Match3AudioManager.BgmVolume = vb;
+
+        _volMasterSlider.SetValueNoSignal(Match3AudioManager.MasterVolume);
+        _volSfxSlider.SetValueNoSignal(Match3AudioManager.SfxVolume);
+        _volBgmSlider.SetValueNoSignal(Match3AudioManager.BgmVolume);
+    }
+
+    private void OnToggleBuildCodex()
+    {
+        _buildCodexOpen = !_buildCodexOpen;
+        _buildOverlay.Visible = _buildCodexOpen;
+    }
+
+    private void ShowToast(string text, Color accent, float duration)
+    {
+        _toastLabel.Text = Match3Loc.FormatForPlatform(text);
+        _toastLabel.AddThemeColorOverride("font_color", accent);
+        _toastTimer = duration;
+        _toastPanel.Visible = true;
+    }
+
+    private void BuildCodexOverlay(Control root)
+    {
+        _buildOverlay = new ColorRect
+        {
+            Name = "BuildCodexOverlay",
+            Color = new Color(0.015f, 0.010f, 0.022f, 0.84f),
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Stop
+        };
+        _buildOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(_buildOverlay);
+
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _buildOverlay.AddChild(center);
+
+        var card = new PanelContainer { CustomMinimumSize = new Vector2(980, 620) };
+        card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.055f, 0.030f, 0.045f, 0.98f),
+            GothicUiTheme.BrightGold,
+            borderWidth: 2,
+            cornerRadius: 6,
+            shadowSize: 28,
+            shadowColor: new Color(0f, 0f, 0f, 0.85f)));
+        center.AddChild(card);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 24);
+        margin.AddThemeConstantOverride("margin_right", 24);
+        margin.AddThemeConstantOverride("margin_top", 18);
+        margin.AddThemeConstantOverride("margin_bottom", 18);
+        card.AddChild(margin);
+
+        var vbox = new VBoxContainer();
+        vbox.AddThemeConstantOverride("separation", 10);
+        margin.AddChild(vbox);
+
+        _buildTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_buildTitleLabel, 24, GothicUiTheme.BrightGold);
+        vbox.AddChild(_buildTitleLabel);
+
+        _buildLegendLabel = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        _buildLegendLabel.AddThemeFontSizeOverride("font_size", 13);
+        _buildLegendLabel.AddThemeColorOverride("font_color", new Color(0.92f, 0.80f, 0.62f));
+        vbox.AddChild(_buildLegendLabel);
+
+        vbox.AddChild(new HSeparator());
+
+        var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        cols.AddThemeConstantOverride("separation", 18);
+        vbox.AddChild(cols);
+
+        _buildLeftLabel = new RichTextLabel
+        {
+            BbcodeEnabled = true,
+            FitContent = false,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        _buildLeftLabel.AddThemeFontSizeOverride("normal_font_size", 14);
+        cols.AddChild(_buildLeftLabel);
+
+        _buildRightLabel = new RichTextLabel
+        {
+            BbcodeEnabled = true,
+            FitContent = false,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        _buildRightLabel.AddThemeFontSizeOverride("normal_font_size", 14);
+        cols.AddChild(_buildRightLabel);
+
+        _buildCloseBtn = AddButton(vbox, string.Empty, OnToggleBuildCodex);
+    }
+
+    private void RefreshBuildCodexContent(Origo.Core.Abstractions.Entity.ISndEntity? battle)
+    {
+        if (battle is null)
+            return;
+
+        var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
+        var weapons = battle.TryGetData(Match3Keys.BattleWeaponsKey, out var wList) && !wList.Items.IsDefault ? wList.Items : [];
+        var accessories = battle.TryGetData(Match3Keys.BattleAccessoriesKey, out var aList) && !aList.Items.IsDefault ? aList.Items : [];
+        var mercs = ArsenalCatalog.DeserializeMercenaries(EntityDataReader.ReadString(battle, Match3Keys.BattleMercenariesJson));
+        var augs = battle.TryGetData(Match3Keys.AugmentsOwnedKey, out var oList) && !oList.Items.IsDefault ? oList.Items : [];
+
+        var classDef = StarterClassCatalog.Resolve(EntityDataReader.ReadString(battle, Match3Keys.BattleClassId));
+        var dailyMod = DailyRunCatalog.FindModifier(EntityDataReader.ReadString(battle, Match3Keys.BattleDailyModifierId));
+
+        var left = new System.Text.StringBuilder();
+        left.Append("[color=#f4ca6e][b]").Append(Match3Loc.Tr(_lang, "build.weapons")).Append("[/b][/color]\n");
+        left.Append("[color=#cbb79f]").Append(isEn ? classDef.NameEn : classDef.NameZh).Append(" - ").Append(isEn ? classDef.DescEn : classDef.DescZh).Append("[/color]\n");
+        if (dailyMod is not null)
+            left.Append("[color=#ff8a8a]DAILY: ").Append(isEn ? dailyMod.NameEn : dailyMod.NameZh).Append(" (").Append(isEn ? dailyMod.DescEn : dailyMod.DescZh).Append(")[/color]\n");
+        left.Append('\n');
+
+        foreach (var w in weapons)
+        {
+            var def = ArsenalCatalog.FindWeapon(w.Id);
+            if (def is null) continue;
+            var (wName, _) = Match3Loc.TrArsenal(_lang, def.Id, w.Evolved ? def.EvolvedName : def.Name, def.Description, w.Evolved);
+            if (w.Evolved)
+            {
+                left.Append("[color=#ff8cf0]• ").Append(wName).Append("  ").Append(Match3Loc.Tr(_lang, "build.evolved_tag")).Append("[/color]\n");
+            }
+            else
+            {
+                var pairAcc = ArsenalCatalog.FindAccessory(def.PairAccessoryId);
+                var hasPair = pairAcc is not null && accessories.Contains(pairAcc.Id);
+                var pairName = pairAcc is not null ? Match3Loc.TrArsenal(_lang, pairAcc.Id, pairAcc.Name, pairAcc.Description).Name : "-";
+                var status = Match3Loc.Tr(_lang, hasPair ? "build.owned" : "build.needed");
+                var pairColor = hasPair ? "#8cff9e" : "#9c93a8";
+                left.Append("[color=#f2e4cf]• ").Append(wName).Append(" Lv.").Append(w.Level).Append("[/color]\n");
+                if (pairAcc is not null)
+                    left.Append("   [color=").Append(pairColor).Append(']').Append(string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "build.evolves_with"), pairName, status)).Append("[/color]\n");
+            }
+        }
+
+        left.Append("\n[color=#d8b46c][b]").Append(isEn ? "EVOLUTION RECIPES" : "全部超武配方").Append("[/b][/color]\n");
+        foreach (var wDef in ArsenalCatalog.AllWeapons)
+        {
+            if (wDef.IsPrismaticExclusive || string.IsNullOrEmpty(wDef.PairAccessoryId))
+                continue;
+            var pairAcc = ArsenalCatalog.FindAccessory(wDef.PairAccessoryId);
+            if (pairAcc is null) continue;
+            var wN = Match3Loc.TrArsenal(_lang, wDef.Id, wDef.Name, wDef.Description).Name;
+            var aN = Match3Loc.TrArsenal(_lang, pairAcc.Id, pairAcc.Name, pairAcc.Description).Name;
+            var eN = Match3Loc.TrArsenal(_lang, wDef.Id, wDef.EvolvedName, wDef.Description, evolved: true).Name;
+            left.Append("[color=#b7a696]• ").Append(wN).Append(" + ").Append(aN).Append(" -> [color=#f4ca6e]").Append(eN).Append("[/color][/color]\n");
+        }
+        _buildLeftLabel.Text = Match3Loc.FormatForPlatform(left.ToString());
+
+        var right = new System.Text.StringBuilder();
+        right.Append("[color=#f4ca6e][b]").Append(Match3Loc.Tr(_lang, "build.relics_mercs")).Append("[/b][/color]\n");
+        foreach (var accId in accessories)
+        {
+            var aDef = ArsenalCatalog.FindAccessory(accId);
+            if (aDef is null) continue;
+            var (aName, aDesc) = Match3Loc.TrArsenal(_lang, aDef.Id, aDef.Name, aDef.Description);
+            right.Append("[color=#9ad8ff]• ").Append(aName).Append("[/color] [color=#b4a8b8]- ").Append(aDesc).Append("[/color]\n");
+        }
+        foreach (var m in mercs)
+        {
+            var mDef = ArsenalCatalog.FindMercenary(m.Id);
+            if (mDef is null) continue;
+            var (mName, _) = Match3Loc.TrArsenal(_lang, mDef.Id, mDef.Name, mDef.Description);
+            right.Append("[color=#a4f5a8]• ").Append(mName).Append(' ').Append(new string('*', Math.Max(1, m.Star))).Append("[/color]\n");
+        }
+
+        right.Append("\n[color=#f4ca6e][b]").Append(Match3Loc.Tr(_lang, "build.augments")).Append(" (").Append(augs.Length).Append(")[/b][/color]\n");
+        foreach (var augId in augs)
+        {
+            var aDef = AugmentCatalog.Find(augId);
+            if (aDef is null) continue;
+            var (an, ad, _) = Match3Loc.TrAugment(_lang, aDef);
+            var col = aDef.Rarity == AugmentRarity.Prismatic ? "#f08cff" : (aDef.Rarity == AugmentRarity.Gold ? "#f4ca6e" : "#dcd8e4");
+            right.Append("[color=").Append(col).Append("]• ").Append(an).Append("[/color] [color=#aba2b2]- ").Append(ad).Append("[/color]\n");
+        }
+        _buildRightLabel.Text = Match3Loc.FormatForPlatform(right.ToString());
+    }
+
+    private void BuildBossRitualBanner(Control root)
+    {
+        _ritualBannerPanel = new PanelContainer
+        {
+            Name = "BossRitualBanner",
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _ritualBannerPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        _ritualBannerPanel.OffsetLeft = -340;
+        _ritualBannerPanel.OffsetRight = 340;
+        _ritualBannerPanel.OffsetTop = 56;
+        _ritualBannerPanel.OffsetBottom = 104;
+        _ritualBannerPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.24f, 0.035f, 0.065f, 0.96f),
+            new Color(1.0f, 0.36f, 0.40f, 0.98f),
+            borderWidth: 2,
+            cornerRadius: 6,
+            shadowSize: 16,
+            shadowColor: new Color(0.85f, 0.12f, 0.18f, 0.55f)));
+        root.AddChild(_ritualBannerPanel);
+
+        var m = new MarginContainer();
+        m.AddThemeConstantOverride("margin_left", 14);
+        m.AddThemeConstantOverride("margin_right", 14);
+        m.AddThemeConstantOverride("margin_top", 5);
+        m.AddThemeConstantOverride("margin_bottom", 6);
+        _ritualBannerPanel.AddChild(m);
+
+        var v = new VBoxContainer();
+        v.AddThemeConstantOverride("separation", 4);
+        m.AddChild(v);
+
+        _ritualBannerLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _ritualBannerLabel.AddThemeFontSizeOverride("font_size", 14);
+        _ritualBannerLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.90f, 0.62f));
+        v.AddChild(_ritualBannerLabel);
+
+        _ritualBannerBar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = 100,
+            Value = 100,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(0, 7)
+        };
+        v.AddChild(_ritualBannerBar);
+    }
+
+    private void BuildToastAndComboCallout(Control root)
+    {
+        _toastPanel = new PanelContainer
+        {
+            Name = "FeatToastPanel",
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _toastPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        _toastPanel.OffsetLeft = -280;
+        _toastPanel.OffsetRight = 280;
+        _toastPanel.OffsetTop = 108;
+        _toastPanel.OffsetBottom = 144;
+        _toastPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.085f, 0.045f, 0.065f, 0.95f),
+            GothicUiTheme.BrightGold,
+            borderWidth: 2,
+            cornerRadius: 6,
+            shadowSize: 14,
+            shadowColor: new Color(0.85f, 0.62f, 0.18f, 0.45f)));
+        root.AddChild(_toastPanel);
+
+        var tm = new MarginContainer();
+        tm.AddThemeConstantOverride("margin_left", 14);
+        tm.AddThemeConstantOverride("margin_right", 14);
+        tm.AddThemeConstantOverride("margin_top", 4);
+        tm.AddThemeConstantOverride("margin_bottom", 4);
+        _toastPanel.AddChild(tm);
+
+        _toastLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _toastLabel.AddThemeFontSizeOverride("font_size", 15);
+        tm.AddChild(_toastLabel);
+
+        _comboCalloutPanel = new PanelContainer
+        {
+            Name = "ComboCalloutPanel",
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _comboCalloutPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
+        _comboCalloutPanel.OffsetLeft = 24;
+        _comboCalloutPanel.OffsetTop = 64;
+        _comboCalloutPanel.OffsetRight = 320;
+        _comboCalloutPanel.OffsetBottom = 104;
+        _comboCalloutPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.09f, 0.03f, 0.055f, 0.88f),
+            GothicUiTheme.BrightGold,
+            borderWidth: 1,
+            cornerRadius: 5));
+        root.AddChild(_comboCalloutPanel);
+
+        _comboCalloutLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_comboCalloutLabel, 20, GothicUiTheme.BrightGold);
+        _comboCalloutPanel.AddChild(_comboCalloutLabel);
+    }
+
 }
 
 file static class EntityDataReader
 {
     public static bool ReadBool(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, bool fallback = false) =>
         entity is not null && entity.TryGetData<bool>(key, out var value) ? value : fallback;
+
+    public static float ReadFloat(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, float fallback = 0f) =>
+        entity is not null && entity.TryGetData<float>(key, out var value) ? value : fallback;
 
     public static int ReadInt(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, int fallback = 0) =>
         entity is not null && entity.TryGetData<int>(key, out var value) ? value : fallback;

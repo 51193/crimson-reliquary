@@ -417,6 +417,7 @@ public static class GothicCharacterFactory
             BattleEnemyKind.Orc => ("enemy_noble.png", 0.0060f, 0.31f, 0.78f, state.IsElite ? 0.56f : 0.40f, 0.45f, new Color(0.78f, 0.10f, 0.18f)),
             BattleEnemyKind.Banshee => ("enemy_banshee.png", 0.0066f, 0.35f, 0.84f, state.IsElite ? 0.58f : 0.44f, 1.00f, new Color(0.72f, 0.28f, 0.96f)),
             BattleEnemyKind.Golem => ("enemy_gargoyle.png", 0.0072f, 0.40f, 0.90f, state.IsElite ? 0.62f : 0.50f, 0.22f, new Color(0.92f, 0.18f, 0.24f)),
+            BattleEnemyKind.Splitter => ("enemy_bat.png", 0.0056f, 0.28f, 0.70f, 0.42f, 0.85f, new Color(0.96f, 0.22f, 0.62f)),
             BattleEnemyKind.Boss => state.BossVariant switch
             {
                 1 => ("enemy_gargoyle.png", 0.0098f, 0.54f, 1.24f, 1.04f, 0.35f, new Color(0.96f, 0.26f, 0.20f)),
@@ -431,7 +432,7 @@ public static class GothicCharacterFactory
         var isFodderBat = !state.IsBoss && !state.IsElite && state.Kind == BattleEnemyKind.Goblin;
         var enemyRim = state.IsBoss
             ? new Color(1.0f, 0.76f, 0.22f)
-            : (isFodderBat ? new Color(0.62f, 0.10f, 0.16f) : new Color(0.94f, 0.16f, 0.24f));
+            : (state.Kind == BattleEnemyKind.Splitter ? new Color(0.98f, 0.28f, 0.72f) : (isFodderBat ? new Color(0.62f, 0.10f, 0.16f) : new Color(0.94f, 0.16f, 0.24f)));
         var pedestalRadius = state.IsBoss ? 0.58f : (isFodderBat ? 0.19f : 0.29f);
         AddFigurinePedestal(root, radius: pedestalRadius, enemyRim, isHero: false, isEnemy: true);
         var seed = (float)((state.Id * 19) % 31) / 31f;

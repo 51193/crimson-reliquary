@@ -593,10 +593,34 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
                     : new Vector3(s * 0.95f, s * 0.95f * yVis, s * 0.64f);
             }
         }
+        var hintPair = Match3InputController.ActiveHintPair;
+        var isHinted = hintPair is { } hp &&
+            ((hp.A.X == gx && hp.A.Y == gy) || (hp.B.X == gx && hp.B.Y == gy)) &&
+            !clearing && !locked && !bloodstone;
+
+        var battleForRitual = entity.OwningSession.FindByName(Match3Keys.BattleEntityName);
+        var ritualRow = battleForRitual is not null && battleForRitual.TryGetData<int>(Match3Keys.BattleBossRitualRow, out var rRow)
+            ? rRow : -1;
+        var isRitualRow = ritualRow >= 0 && gy == ritualRow && !clearing && !bloodstone;
+
+        var effectiveSelectBoost = isDragged ? 1f : selectProgress;
+        if (isHinted)
+        {
+            var hintPulse = 0.50f + 0.50f * Mathf.Sin(animPhase * 4.8f);
+            effectiveSelectBoost = Mathf.Max(effectiveSelectBoost, 0.36f + 0.38f * hintPulse);
+            root.Scale *= 1f + 0.045f * hintPulse;
+        }
+        else if (isRitualRow)
+        {
+            var ritualPulse = 0.50f + 0.50f * Mathf.Sin(animPhase * 9.5f);
+            effectiveSelectBoost = Mathf.Max(effectiveSelectBoost, 0.45f + 0.45f * ritualPulse);
+            root.Position += new Vector3(Mathf.Sin(animPhase * 22f + gx) * 0.018f, 0f, 0.04f * ritualPulse);
+        }
+
         AnimateMedallion(
             gemSprite, specialSprite, statusSprite, selectionRing,
-            special, selected || isDragged, clearing, locked, Math.Max(1, lockLayers), bloodstone,
-            isDragged ? 1f : selectProgress, clankTimer, physVel, animPhase, dt);
+            special, selected || isDragged || isHinted || isRitualRow, clearing, locked, Math.Max(1, lockLayers), bloodstone,
+            effectiveSelectBoost, clankTimer, physVel, animPhase, dt, isRitualRow);
     }
 
     private static void EnsureGemPlinth3D(Node3D root, TileVisualResourceCache resourceCache, int color, SpecialKind special, float cellSize)
@@ -862,13 +886,20 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         float clankTimer,
         Vector3 physVel,
         float animPhase,
-        float dt)
+        float dt,
+        bool isRitualRow = false)
     {
         if (selectionRing is not null)
         {
             selectionRing.Visible = selected && !clearing && !bloodstone;
             if (selectionRing.Visible)
-                selectionRing.RotateZ(dt * 1.4f);
+            {
+                selectionRing.RotateZ(dt * (isRitualRow ? 3.8f : 1.4f));
+                if (isRitualRow)
+                    selectionRing.Scale = Vector3.One * (1.02f + 0.08f * Mathf.Sin(animPhase * 9.5f));
+                else
+                    selectionRing.Scale = Vector3.One;
+            }
         }
 
         var clearFlash = clearing ? 1.0f : 0.0f;

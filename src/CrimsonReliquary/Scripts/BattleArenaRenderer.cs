@@ -42,7 +42,9 @@ public partial class BattleArenaRenderer : Node
     private int _lastMeteorSeq;
     private int _lastCurseSeq;
     private int _lastVfxSeq;
+    private int _lastDamageSeq;
     private int _lastSanctumHitSeq;
+    private readonly List<FloatingDamagePopup> _damagePopups = [];
     private string _renderedMercsKey = string.Empty;
     private float _elapsed;
     private float _heroRecoilX;
@@ -109,7 +111,9 @@ public partial class BattleArenaRenderer : Node
             _lastMeteorSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleMeteorSeq);
             _lastCurseSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleCurseCastSeq);
             _lastVfxSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleVfxSeq);
+            _lastDamageSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleDamageSeq);
             _lastSanctumHitSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHitSeq);
+            _damagePopups.Clear();
             _renderedMercsKey = string.Empty;
             _heroRecoilX = 0f;
             _heroRecoilY = 0f;
@@ -138,6 +142,7 @@ public partial class BattleArenaRenderer : Node
         var meteorSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleMeteorSeq);
         var curseSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleCurseCastSeq);
         var vfxSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleVfxSeq);
+        var damageSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleDamageSeq);
         var sanctumHitSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHitSeq);
 
         SyncMercenaries(mercsJson);
@@ -205,6 +210,20 @@ public partial class BattleArenaRenderer : Node
         {
             _lastVfxSeq = vfxSeq;
         }
+
+        if (damageSeq > _lastDamageSeq)
+        {
+            _lastDamageSeq = damageSeq;
+            var dmgEvents = BattleRules.DeserializeDamageEvents(EntityDataReader.ReadString(battle, Match3Keys.BattleDamageEventsJson));
+            foreach (var ev in dmgEvents)
+                SpawnFloatingDamagePopup(ev);
+        }
+        else if (damageSeq < _lastDamageSeq)
+        {
+            _lastDamageSeq = damageSeq;
+        }
+
+        UpdateFloatingDamagePopups(dt);
 
         if (sanctumHitSeq > _lastSanctumHitSeq)
         {
@@ -600,10 +619,24 @@ public partial class BattleArenaRenderer : Node
                         gaitTiltDeg = MathF.Sin(phase * 1.9f) * 4.0f;
                         break;
 
+                    case BattleEnemyKind.Splitter:
+                        // Pulsing crimson brood quiver
+                        bobY = 0.06f + MathF.Abs(MathF.Sin(phase * 6.2f)) * 0.055f;
+                        gaitTiltDeg = MathF.Sin(phase * 5.4f) * 8.5f;
+                        break;
+
                     case BattleEnemyKind.Boss:
-                        // Imposing dark levitation
-                        bobY = 0.07f + MathF.Sin(phase * 2.0f) * 0.042f;
-                        gaitTiltDeg = MathF.Sin(phase * 1.4f) * 2.2f;
+                        // Imposing dark levitation (or frantic tremor while stunned from ritual interrupt!)
+                        if (state.StunTimer > 0f)
+                        {
+                            bobY = 0.05f;
+                            gaitTiltDeg = MathF.Sin(phase * 28f) * 7.5f;
+                        }
+                        else
+                        {
+                            bobY = 0.07f + MathF.Sin(phase * 2.0f) * 0.042f;
+                            gaitTiltDeg = MathF.Sin(phase * 1.4f) * 2.2f;
+                        }
                         break;
                 }
             }
@@ -1147,8 +1180,30 @@ public partial class BattleArenaRenderer : Node
                 : ArenaToWorld(cue.FromX, cue.FromY) + new Vector3(0f, 0.22f, 0.12f);
         }
 
+        // Gem -> Mercenary energy tether beam from the board divider into the triggered mercenary!
+        if (cue.GemColor >= 0 && cue.MercIndex >= 0)
+        {
+            var tetherColor = cue.GemColor switch
+            {
+                0 => new Color(1.0f, 0.28f, 0.30f),
+                1 => new Color(0.32f, 0.72f, 1.0f),
+                2 => new Color(0.28f, 0.96f, 0.56f),
+                3 => new Color(1.0f, 0.86f, 0.28f),
+                _ => new Color(0.86f, 0.44f, 1.0f)
+            };
+            var boardOrigin = new Vector3(_dividerX - 0.15f, _plazaCenterY + Math.Clamp(from.Y - _plazaCenterY, -2.8f, 2.8f), _plazaWorldZ + 0.36f);
+            SpawnCurvedWhipArc(boardOrigin, from, tetherColor, cue.GemColor == 4 ? 0.12f : 0.07f);
+        }
+
         switch (cue.Kind)
         {
+            case "ritual_interrupt":
+                var intCenter = new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.34f);
+                SpawnShockRing(intCenter, new Color(1.0f, 0.82f, 0.28f), maxScale: 6.4f, lifetime: 0.45f);
+                SpawnShockRing(intCenter, new Color(1.0f, 0.26f, 0.36f), maxScale: 4.2f, lifetime: 0.32f);
+                SpawnTimedParticleBurst(intCenter, new Color(1.0f, 0.94f, 0.65f), new Color(1.0f, 0.24f, 0.36f), amount: 30, speed: 5.2f);
+                Match3AudioManager.Play(Match3Sfx.ColorBombShatter, 1.15f);
+                break;
             case "holy_water":
             case "merc_nun":
                 SpawnHolyWaterVial(from, to, cue.Evolved);
@@ -1853,6 +1908,119 @@ public partial class BattleArenaRenderer : Node
         public float Age { get; set; }
         public float Lifetime { get; init; }
     }
+    private sealed class FloatingDamagePopup
+    {
+        public Label3D Label = null!;
+        public Vector3 Velocity;
+        public float Age;
+        public float Lifetime;
+        public Color BaseColor;
+        public float BaseScale;
+    }
+
+    private void SpawnFloatingDamagePopup(BattleDamageEvent ev)
+    {
+        if (_arenaRoot is null || !GodotObject.IsInstanceValid(_arenaRoot) || _damagePopups.Count >= 26)
+            return;
+
+        var world = ArenaToWorld(ev.X, ev.Y) + new Vector3(0f, 0f, 0.82f);
+        var jitterX = ((ev.Amount * 17) % 11 - 5) * 0.045f;
+        world.X += jitterX;
+
+        string text;
+        Color color;
+        int fontSize;
+        float lifetime;
+        if (ev.IsInterrupt)
+        {
+            text = $"INTERRUPT! -{ev.Amount}";
+            color = new Color(1.0f, 0.84f, 0.24f);
+            fontSize = 46;
+            lifetime = 1.20f;
+        }
+        else if (ev.IsWardBreak)
+        {
+            text = $"BREAK! {ev.Amount}";
+            color = new Color(0.45f, 0.94f, 1.0f);
+            fontSize = 40;
+            lifetime = 0.95f;
+        }
+        else if (ev.IsSuper)
+        {
+            text = Match3Loc.FormatForPlatform($"{ev.Amount}★");
+            color = new Color(1.0f, 0.42f, 0.86f);
+            fontSize = 38;
+            lifetime = 0.85f;
+        }
+        else if (ev.IsCrit)
+        {
+            text = $"{ev.Amount}!";
+            color = new Color(1.0f, 0.82f, 0.26f);
+            fontSize = 40;
+            lifetime = 0.85f;
+        }
+        else
+        {
+            text = ev.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            color = new Color(0.96f, 0.92f, 0.84f);
+            fontSize = 30;
+            lifetime = 0.68f;
+        }
+
+        var lbl = new Label3D
+        {
+            Text = text,
+            FontSize = fontSize,
+            PixelSize = 0.0085f,
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            NoDepthTest = true,
+            RenderPriority = 24,
+            Modulate = color,
+            OutlineModulate = new Color(0.05f, 0.02f, 0.04f, 0.95f),
+            OutlineSize = 8,
+            Position = world
+        };
+        _arenaRoot.AddChild(lbl);
+        _damagePopups.Add(new FloatingDamagePopup
+        {
+            Label = lbl,
+            Velocity = new Vector3(jitterX * 0.8f, ev.IsInterrupt ? 1.55f : 1.15f, 0.35f),
+            Age = 0f,
+            Lifetime = lifetime,
+            BaseColor = color,
+            BaseScale = ev.IsInterrupt ? 1.25f : (ev.IsCrit || ev.IsSuper ? 1.12f : 0.94f)
+        });
+    }
+
+    private void UpdateFloatingDamagePopups(float dt)
+    {
+        for (var i = _damagePopups.Count - 1; i >= 0; i--)
+        {
+            var p = _damagePopups[i];
+            if (!GodotObject.IsInstanceValid(p.Label))
+            {
+                _damagePopups.RemoveAt(i);
+                continue;
+            }
+
+            p.Age += dt;
+            if (p.Age >= p.Lifetime)
+            {
+                p.Label.QueueFree();
+                _damagePopups.RemoveAt(i);
+                continue;
+            }
+
+            var t = p.Age / p.Lifetime;
+            p.Label.Position += p.Velocity * dt * (1f - t * 0.62f);
+            var popScale = t < 0.14f ? Mathf.Lerp(0.65f, 1.18f, t / 0.14f) : Mathf.Lerp(1.18f, 0.92f, (t - 0.14f) / 0.86f);
+            p.Label.Scale = Vector3.One * (p.BaseScale * popScale);
+            var alpha = t < 0.62f ? 1f : Mathf.Clamp(1f - (t - 0.62f) / 0.38f, 0f, 1f);
+            p.Label.Modulate = new Color(p.BaseColor.R, p.BaseColor.G, p.BaseColor.B, alpha);
+            p.Label.OutlineModulate = new Color(0.05f, 0.02f, 0.04f, alpha * 0.92f);
+        }
+    }
+
 }
 
 file static class EntityDataReader

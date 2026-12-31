@@ -600,6 +600,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         _ = BoardStateHelper.BuildGrid(board, out var entityMap);
 
         var colorCounts = new int[5];
+        var rowMask = 0;
         var sumX = 0f;
         var sumY = 0f;
         var counted = 0;
@@ -607,6 +608,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         var height = Math.Max(1, board.GetData<int>(Match3Keys.BoardHeight));
         foreach (var pos in wave.Cells)
         {
+            if (pos.Y >= 0 && pos.Y < 30)
+                rowMask |= 1 << pos.Y;
             if (entityMap.TryGetValue(pos, out var tile))
             {
                 var c = tile.GetData<int>(Match3Keys.TileColor);
@@ -620,6 +623,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
         var avgNormX = counted > 0 ? ((sumX / counted) / Math.Max(1f, width - 1f)) * 2f - 1f : 0f;
         var avgNormY = counted > 0 ? ((sumY / counted) / Math.Max(1f, height - 1f)) * 2f - 1f : 0f;
+        board.SetData(Match3Keys.BoardLastWaveRowMask, rowMask);
         board.SetData(Match3Keys.BoardLastClearCount, Math.Max(1, wave.Cells.Length));
         board.SetData(Match3Keys.BoardLastClearNormX, avgNormX);
         board.SetData(Match3Keys.BoardLastClearNormY, avgNormY);

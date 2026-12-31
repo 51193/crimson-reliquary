@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build an itch.io-ready WebAssembly (HTML5) archive at dist/crimson-reliquary-web.zip
 set -euo pipefail
+export LC_ALL=C.UTF-8 LANG=C.UTF-8
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"

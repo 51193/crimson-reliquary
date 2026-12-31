@@ -187,6 +187,21 @@ public static class Match3Keys
     public const string BattleScrollsBought = "battle.scrolls_bought";
     public const string BattleStageScrollBought = "battle.stage_scroll_bought";
     public const string BattleLayerMercMask = "battle.layer_merc_mask";
+    public const string BoardLastWaveRowMask = "board.last_wave_row_mask";
+    public const string BattleDamageEventsJson = "battle.damage_events_json";
+    public const string BattleDamageSeq = "battle.damage_seq";
+    public const string BattleBossRitualRow = "battle.boss_ritual_row";
+    public const string BattleBossRitualTimer = "battle.boss_ritual_timer";
+    public const string BattleBossRitualDuration = "battle.boss_ritual_duration";
+    public const string BattleBossRitualCooldown = "battle.boss_ritual_cooldown";
+    public const string BattleBossRitualOutcome = "battle.boss_ritual_outcome";
+    public const string BattleBossRitualOutcomeSeq = "battle.boss_ritual_outcome_seq";
+    public const string BattleRitualsInterrupted = "battle.rituals_interrupted";
+    public const string BattleClassId = "battle.class_id";
+    public const string BattleDailyDate = "battle.daily_date";
+    public const string BattleDailyModifierId = "battle.daily_modifier_id";
+    public const string BattleLastFeatId = "battle.last_feat_id";
+    public const string BattleFeatSeq = "battle.feat_seq";
 
     // Hextech-style 3-choose-1 (or 4-choose-1) augment & active skill keys (persisted on 'battle')
     public static readonly DataKey<StringIdList> AugmentsOwnedKey = new("augment.owned");
@@ -218,6 +233,13 @@ public static class Match3Keys
     public const string SystemAscensionKey = "match3.ascension";
     public const string SystemOnboardingDismissedKey = "match3.onboarding_dismissed";
     public const string SystemHighestClearedAscensionKey = "match3.highest_cleared_ascension";
+    public const string SystemStarterClassKey = "match3.starter_class";
+    public const string SystemDailyModeKey = "match3.daily_mode";
+    public const string SystemFeatsJsonKey = "match3.feats_json";
+    public const string SystemClearedClassesJsonKey = "match3.cleared_classes_json";
+    public const string SystemMasterVolumeKey = "match3.vol_master";
+    public const string SystemSfxVolumeKey = "match3.vol_sfx";
+    public const string SystemBgmVolumeKey = "match3.vol_bgm";
 
     // Animation durations (seconds)
     public const float SwapDuration = 0.16f;

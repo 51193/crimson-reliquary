@@ -28,6 +28,18 @@ public partial class Match3InputController : Node
     private bool _dragTriggered;
     private ulong _dragStartMsec;
     private string? _clankedNeighborName;
+    private int _activeTouchIndex = -1;
+    private CellPos? _bufferedFrom;
+    private CellPos? _bufferedTo;
+    private ulong _bufferedExpireMsec;
+    private float _idleSeconds;
+    private double _hintRefreshAccum;
+
+    /// <summary>Active idle move hint pair highlighted in gold on the 3D board, or null.</summary>
+    public static (CellPos A, CellPos B)? ActiveHintPair { get; private set; }
+
+    /// <summary>Raised when the player presses Tab to toggle the Build &amp; Evolution Codex.</summary>
+    public static event Action? BuildCodexToggleRequested;
 
     /// <summary>The active skill currently awaiting a board-cell click, or null.</summary>
     public string? PendingTargetSkillId { get; private set; }
@@ -56,7 +68,73 @@ public partial class Match3InputController : Node
         _dragMoved = false;
         _dragTriggered = false;
         _clankedNeighborName = null;
+        _activeTouchIndex = -1;
+        _bufferedFrom = null;
+        _bufferedTo = null;
+        _idleSeconds = 0f;
+        ActiveHintPair = null;
         PendingTargetSkillId = null;
+    }
+
+    /// <inheritdoc />
+    public override void _Process(double delta)
+    {
+        var session = _entry.Runtime.SessionManager.ForegroundSession;
+        var board = session?.FindByName(Match3Keys.BoardEntityName);
+        var battle = session?.FindByName(Match3Keys.BattleEntityName);
+        if (session is null || board is null || battle is null ||
+            Match3EffectsController.MenuPoseAmount > 0.08f ||
+            Match3EffectsController.GameBoxOpenAmount > 0.10f ||
+            !EntityDataReader.ReadBool(battle, Match3Keys.BattleStarted) ||
+            EntityDataReader.ReadBool(battle, Match3Keys.BattlePaused) ||
+            EntityDataReader.ReadBool(battle, Match3Keys.BattleGameOver) ||
+            EntityDataReader.ReadBool(battle, Match3Keys.BattleVictory) ||
+            EntityDataReader.ReadBool(battle, Match3Keys.BattleShopOpen) ||
+            BoardStateHelper.IsDraftPending(battle))
+        {
+            _idleSeconds = 0f;
+            ActiveHintPair = null;
+            return;
+        }
+
+        var phase = EntityDataReader.ReadString(board, Match3Keys.BoardPhase, Match3Keys.PhaseReady);
+        if (!string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal))
+        {
+            _idleSeconds = 0f;
+            ActiveHintPair = null;
+            return;
+        }
+
+        // Flush buffered swap immediately when board returns to Ready!
+        if (_bufferedFrom is { } bf && _bufferedTo is { } bt)
+        {
+            var expired = Time.GetTicksMsec() > _bufferedExpireMsec;
+            _bufferedFrom = null;
+            _bufferedTo = null;
+            if (!expired)
+            {
+                TrySwap(board, bf, bt);
+                return;
+            }
+        }
+
+        // Idle Hint timer: gentle gold pulse after 4.2s idle (or 1.6s when a Boss Blood Ritual is active!)
+        var ritualRow = battle.TryGetData<int>(Match3Keys.BattleBossRitualRow, out var rRow) ? rRow : -1;
+        var hintThreshold = ritualRow >= 0 ? 1.6f : 4.2f;
+        _idleSeconds += (float)Math.Clamp(delta, 0.0, 0.1);
+        if (_idleSeconds >= hintThreshold)
+        {
+            _hintRefreshAccum += delta;
+            if (ActiveHintPair is null || _hintRefreshAccum >= 0.65)
+            {
+                _hintRefreshAccum = 0;
+                var grid = BoardStateHelper.BuildGrid(board, out var entityMap);
+                ActiveHintPair = GravityAndShuffle.FindHintSwap(
+                    grid,
+                    priorityRow: ritualRow,
+                    isLocked: pos => entityMap.TryGetValue(pos, out var t) && EntityDataReader.ReadBool(t, Match3Keys.TileLocked));
+            }
+        }
     }
 
     /// <summary>Triggers an equipped active skill by slot index (0=Q, 1=W, 2=E).</summary>
@@ -197,6 +275,11 @@ public partial class Match3InputController : Node
                 case Key.E:
                     TriggerSkillSlot(2);
                     return;
+                case Key.Tab:
+                    Match3AudioManager.Play(Match3Sfx.PaperRustle, 1.04f);
+                    BuildCodexToggleRequested?.Invoke();
+                    GetViewport().SetInputAsHandled();
+                    return;
                 case Key.P:
                     TryTogglePause();
                     return;
@@ -232,10 +315,29 @@ public partial class Match3InputController : Node
         {
             HandleDrag(mm.Position);
         }
+        else if (@event is InputEventScreenTouch st)
+        {
+            if (st.Pressed && _activeTouchIndex < 0)
+            {
+                _activeTouchIndex = st.Index;
+                HandleLeftPress(st.Position);
+            }
+            else if (!st.Pressed && st.Index == _activeTouchIndex)
+            {
+                _activeTouchIndex = -1;
+                HandleLeftRelease();
+            }
+        }
+        else if (@event is InputEventScreenDrag sd && sd.Index == _activeTouchIndex && _dragTileName is not null && !_dragTriggered)
+        {
+            HandleDrag(sd.Position);
+        }
     }
 
     private void HandleLeftPress(Vector2 screenPos)
     {
+        _idleSeconds = 0f;
+        ActiveHintPair = null;
         var session = _entry.Runtime.SessionManager.ForegroundSession;
         var board = session?.FindByName(Match3Keys.BoardEntityName);
         var battle = session?.FindByName(Match3Keys.BattleEntityName);
@@ -561,8 +663,20 @@ public partial class Match3InputController : Node
         return new Vector2(hit.X, hit.Y);
     }
 
-    private static void TrySwap(ISndEntity board, CellPos a, CellPos b)
+    private void TrySwap(ISndEntity board, CellPos a, CellPos b)
     {
+        _idleSeconds = 0f;
+        ActiveHintPair = null;
+        var phase = EntityDataReader.ReadString(board, Match3Keys.BoardPhase, Match3Keys.PhaseReady);
+        if (!string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal))
+        {
+            // Buffer swap for 360ms so rapid moves during cascade tail execute seamlessly!
+            _bufferedFrom = a;
+            _bufferedTo = b;
+            _bufferedExpireMsec = Time.GetTicksMsec() + 360;
+            return;
+        }
+
         board.InvokeStrategy(
             Match3Keys.BoardTrySwapActive,
             JsonSerializer.Serialize(new SwapRequest(a.X, a.Y, b.X, b.Y)));

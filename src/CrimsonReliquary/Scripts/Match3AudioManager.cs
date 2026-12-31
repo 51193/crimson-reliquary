@@ -5,6 +5,14 @@ using Godot;
 namespace CrimsonReliquary;
 
 /// <summary>Canonical sound-effect identifiers for Match3Demo.</summary>
+/// <summary>Adaptive BGM mood state crossfaded smoothly based on game phase.</summary>
+public enum BgmMood
+{
+    Study = 0,
+    Combat = 1,
+    Boss = 2
+}
+
 public enum Match3Sfx
 {
     TileSelect,
@@ -53,12 +61,17 @@ public partial class Match3AudioManager : Node
     private readonly Dictionary<Match3Sfx, double> _lastPlayedTime = [];
     private readonly Dictionary<Match3Sfx, int> _variantCursor = [];
     private readonly AudioStreamPlayer[] _pool = new AudioStreamPlayer[_poolSize];
-    private AudioStreamPlayer? _bgmPlayer;
+    private readonly AudioStreamPlayer?[] _bgmTracks = new AudioStreamPlayer?[3];
+    private readonly float[] _bgmWeights = [1f, 0f, 0f];
+    private static BgmMood _targetMood = BgmMood.Study;
     private int _nextStealChannel;
     private int _comboVariantCursor;
     private double _lastComboTime;
     private static bool _isMuted;
     private static bool _isBgmMuted;
+    private static float _masterVolume = 1.0f;
+    private static float _sfxVolume = 0.90f;
+    private static float _bgmVolume = 0.72f;
 
     /// <summary>Whether all game audio (SFX + BGM) is currently muted.</summary>
     public static bool IsMuted
@@ -82,6 +95,38 @@ public partial class Match3AudioManager : Node
         }
     }
 
+    /// <summary>Master volume scalar in [0, 1].</summary>
+    public static float MasterVolume
+    {
+        get => _masterVolume;
+        set
+        {
+            _masterVolume = Mathf.Clamp(value, 0f, 1f);
+            SyncBgmPlayback();
+        }
+    }
+
+    /// <summary>SFX volume scalar in [0, 1].</summary>
+    public static float SfxVolume
+    {
+        get => _sfxVolume;
+        set => _sfxVolume = Mathf.Clamp(value, 0f, 1f);
+    }
+
+    /// <summary>BGM volume scalar in [0, 1].</summary>
+    public static float BgmVolume
+    {
+        get => _bgmVolume;
+        set
+        {
+            _bgmVolume = Mathf.Clamp(value, 0f, 1f);
+            SyncBgmPlayback();
+        }
+    }
+
+    /// <summary>Sets the active adaptive BGM mood smoothly crossfaded over ~1.4 seconds.</summary>
+    public static void SetBgmMood(BgmMood mood) => _targetMood = mood;
+
     /// <inheritdoc />
     public override void _Ready()
     {
@@ -98,14 +143,19 @@ public partial class Match3AudioManager : Node
             _pool[i] = p;
         }
 
-        var bgmStream = MakeLoopingAmbientWav(Match3SoundSynth.SynthGothicAmbientLoop());
-        _bgmPlayer = new AudioStreamPlayer
+        string[] moodNames = ["GothicBgmStudy", "GothicBgmCombat", "GothicBgmBoss"];
+        for (var m = 0; m < 3; m++)
         {
-            Name = "GothicBgmLoop",
-            Stream = bgmStream,
-            VolumeDb = -16.5f
-        };
-        AddChild(_bgmPlayer);
+            var stream = MakeLoopingAmbientWav(Match3SoundSynth.SynthGothicBgmTrack(m));
+            var p = new AudioStreamPlayer
+            {
+                Name = moodNames[m],
+                Stream = stream,
+                VolumeDb = -60f
+            };
+            AddChild(p);
+            _bgmTracks[m] = p;
+        }
 
         BuildSoundBank();
         if (!OS.HasFeature("web"))
@@ -116,7 +166,7 @@ public partial class Match3AudioManager : Node
     public override void _Input(InputEvent @event)
     {
         // On WebAssembly, browsers block audio until the first user gesture; start BGM smoothly on first click/key.
-        if (@event is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true })
+        if (@event is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true } or InputEventScreenTouch { Pressed: true })
             SyncBgmPlayback();
     }
 
@@ -125,7 +175,7 @@ public partial class Match3AudioManager : Node
     {
         if (ReferenceEquals(_instance, this))
             _instance = null;
-        _bgmPlayer = null;
+        Array.Clear(_bgmTracks);
         _bank.Clear();
         Array.Clear(_comboTiers);
     }
@@ -151,20 +201,45 @@ public partial class Match3AudioManager : Node
         _instance.PlayMatchComboInternal(combo, clearedCount);
     }
 
+    /// <inheritdoc />
+    public override void _Process(double delta)
+    {
+        var dt = (float)Math.Clamp(delta, 0.0, 0.1);
+        var fadeSpeed = dt * 1.15f;
+        var baseGain = (_isMuted || _isBgmMuted) ? 0f : _masterVolume * _bgmVolume * 0.24f;
+
+        for (var m = 0; m < 3; m++)
+        {
+            var targetW = (int)_targetMood == m ? 1f : 0f;
+            _bgmWeights[m] = Mathf.MoveToward(_bgmWeights[m], targetW, fadeSpeed);
+            var player = _bgmTracks[m];
+            if (player is null || !GodotObject.IsInstanceValid(player))
+                continue;
+            var linear = baseGain * _bgmWeights[m];
+            player.VolumeDb = linear <= 0.0008f ? -60f : Mathf.LinearToDb(linear);
+        }
+    }
+
     private static void SyncBgmPlayback()
     {
-        var player = _instance?._bgmPlayer;
-        if (player is null || !GodotObject.IsInstanceValid(player))
+        if (_instance is null || !GodotObject.IsInstanceValid(_instance))
             return;
 
-        if (_isMuted || _isBgmMuted)
+        var shouldPlay = !_isMuted && !_isBgmMuted && _masterVolume > 0.001f && _bgmVolume > 0.001f;
+        for (var m = 0; m < 3; m++)
         {
-            if (player.Playing)
-                player.Stop();
-        }
-        else if (!player.Playing)
-        {
-            player.Play();
+            var player = _instance._bgmTracks[m];
+            if (player is null || !GodotObject.IsInstanceValid(player))
+                continue;
+            if (!shouldPlay)
+            {
+                if (player.Playing)
+                    player.Stop();
+            }
+            else if (!player.Playing)
+            {
+                player.Play();
+            }
         }
     }
 

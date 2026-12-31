@@ -48,6 +48,16 @@ public partial class DiegeticMainMenuController : Node
     private Label _subtitleLabel = null!;
     private PanelContainer _whisperPanel = null!;
     private Label _whisperLabel = null!;
+    private PanelContainer _shroudCalloutPanel = null!;
+    private Label _shroudCalloutLabel = null!;
+    private PanelContainer _classDockPanel = null!;
+    private readonly Button[] _classButtons = new Button[3];
+    private Button _dailyToggleBtn = null!;
+    private Label _classDescLabel = null!;
+    private Label _featsBadgeLabel = null!;
+    private string _selectedClassId = StarterClassCatalog.DefaultClassId;
+    private bool _dailyMode;
+    private int _featsCount;
     private PanelContainer _ascDockPanel = null!;
     private Button _ascPrevBtn = null!;
     private Button _ascCodexBtn = null!;
@@ -240,6 +250,24 @@ public partial class DiegeticMainMenuController : Node
         if (_codexOpen || AuditForceCodexOpen)
             return;
 
+        if (@event is InputEventScreenTouch st && st.Pressed)
+        {
+            var gOver = battle is not null && battle.TryGetData<bool>(Match3Keys.BattleGameOver, out var isGO) && isGO;
+            var gVic = battle is not null && battle.TryGetData<bool>(Match3Keys.BattleVictory, out var isV) && isV;
+            UpdateHoverFromMouse(st.Position, !gOver && !gVic);
+            if (_hoveredScrollSlot is { } tapSlot)
+            {
+                HandleScrollClick(tapSlot, false);
+                GetViewport().SetInputAsHandled();
+            }
+            else if (_hoveredActionId is not null)
+            {
+                HandleArtifactClick(_hoveredActionId);
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
+
         if (@event is not InputEventMouseButton mb || !mb.Pressed)
             return;
 
@@ -321,12 +349,21 @@ public partial class DiegeticMainMenuController : Node
         var nextCleared = sysBb.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey, out var savedCleared)
             ? Match3Balance.ClampAscension(savedCleared)
             : -1;
+        var nextClass = sysBb.TryGet<string>(Match3Keys.SystemStarterClassKey, out var savedClass) && !string.IsNullOrWhiteSpace(savedClass)
+            ? StarterClassCatalog.Resolve(savedClass).Id
+            : StarterClassCatalog.DefaultClassId;
+        var nextDaily = sysBb.TryGet<bool>(Match3Keys.SystemDailyModeKey, out var savedDaily) && savedDaily;
+        var nextFeats = FeatsCatalog.DeserializeSet(sysBb.TryGet<string>(Match3Keys.SystemFeatsJsonKey, out var rawFeats) ? rawFeats : null).Count;
 
-        if (!string.Equals(nextLang, _lang, StringComparison.Ordinal) || nextAsc != _ascension || nextCleared != _highestClearedAscension)
+        if (!string.Equals(nextLang, _lang, StringComparison.Ordinal) || nextAsc != _ascension || nextCleared != _highestClearedAscension ||
+            !string.Equals(nextClass, _selectedClassId, StringComparison.Ordinal) || nextDaily != _dailyMode || nextFeats != _featsCount)
         {
             _lang = nextLang;
             _ascension = nextAsc;
             _highestClearedAscension = nextCleared;
+            _selectedClassId = nextClass;
+            _dailyMode = nextDaily;
+            _featsCount = nextFeats;
             RefreshLocalizedLabels();
         }
     }
@@ -501,6 +538,7 @@ public partial class DiegeticMainMenuController : Node
         _ascNextBtn.Pressed += () => StepAscension(1, wrap: true);
         dockRow.AddChild(_ascNextBtn);
 
+        BuildShroudCalloutAndClassDock();
         BuildBloodPactCodexOverlay();
         RefreshLocalizedLabels();
     }
@@ -1166,7 +1204,7 @@ public partial class DiegeticMainMenuController : Node
         if (board is null || battle is null)
             return;
 
-        var newSeed = $"run-{Guid.NewGuid().ToString("N")[..10]}";
+        var newSeed = _dailyMode ? DailyRunCatalog.Resolve(DailyRunCatalog.TodayUtcKey()).Seed : $"run-{Guid.NewGuid().ToString("N")[..10]}";
         board.InvokeStrategy(Match3Keys.BoardResetActive, JsonSerializer.Serialize(new ResetRequest(newSeed)));
         battle.InvokeStrategy(Match3Keys.BattleStartActive);
     }
@@ -1664,4 +1702,171 @@ public partial class DiegeticMainMenuController : Node
             name,
             summary);
     }
+    private void BuildShroudCalloutAndClassDock()
+    {
+        _shroudCalloutPanel = new PanelContainer
+        {
+            Name = "ShroudBeginCallout",
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _shroudCalloutPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
+        _shroudCalloutPanel.OffsetLeft = -230;
+        _shroudCalloutPanel.OffsetRight = 230;
+        _shroudCalloutPanel.OffsetTop = 104;
+        _shroudCalloutPanel.OffsetBottom = 140;
+        _shroudCalloutPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.14f, 0.028f, 0.045f, 0.88f),
+            new Color(0.96f, 0.76f, 0.38f, 0.94f),
+            borderWidth: 1,
+            cornerRadius: 18,
+            shadowSize: 16,
+            shadowColor: new Color(0.75f, 0.14f, 0.22f, 0.45f)));
+        _overlayRoot.AddChild(_shroudCalloutPanel);
+
+        _shroudCalloutLabel = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        _shroudCalloutLabel.AddThemeFontSizeOverride("font_size", 14);
+        _shroudCalloutLabel.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
+        _shroudCalloutPanel.AddChild(_shroudCalloutLabel);
+
+        _classDockPanel = new PanelContainer
+        {
+            Name = "HunterClassDock",
+            MouseFilter = Control.MouseFilterEnum.Stop
+        };
+        _classDockPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
+        _classDockPanel.OffsetLeft = 16;
+        _classDockPanel.OffsetRight = 512;
+        _classDockPanel.OffsetTop = -78;
+        _classDockPanel.OffsetBottom = -6;
+        _classDockPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.042f, 0.022f, 0.046f, 0.94f),
+            new Color(0.84f, 0.64f, 0.34f, 0.90f),
+            borderWidth: 1,
+            cornerRadius: 6,
+            shadowSize: 10,
+            shadowColor: new Color(0f, 0f, 0f, 0.65f)));
+        _overlayRoot.AddChild(_classDockPanel);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 8);
+        margin.AddThemeConstantOverride("margin_right", 8);
+        margin.AddThemeConstantOverride("margin_top", 5);
+        margin.AddThemeConstantOverride("margin_bottom", 5);
+        _classDockPanel.AddChild(margin);
+
+        var vbox = new VBoxContainer();
+        vbox.AddThemeConstantOverride("separation", 4);
+        margin.AddChild(vbox);
+
+        var topRow = new HBoxContainer();
+        topRow.AddThemeConstantOverride("separation", 5);
+        vbox.AddChild(topRow);
+
+        for (var i = 0; i < StarterClassCatalog.All.Count && i < _classButtons.Length; i++)
+        {
+            var cls = StarterClassCatalog.All[i];
+            var btn = new Button
+            {
+                CustomMinimumSize = new Vector2(106, 26),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            };
+            GothicUiTheme.ApplyGhostSecondaryButton(btn, GothicUiTheme.ParchmentIvory);
+            btn.Pressed += () => SelectStarterClass(cls.Id);
+            topRow.AddChild(btn);
+            _classButtons[i] = btn;
+        }
+
+        _dailyToggleBtn = new Button { CustomMinimumSize = new Vector2(138, 26) };
+        GothicUiTheme.ApplyGhostSecondaryButton(_dailyToggleBtn, new Color(1.0f, 0.68f, 0.42f));
+        _dailyToggleBtn.Pressed += ToggleDailyMode;
+        topRow.AddChild(_dailyToggleBtn);
+
+        var bottomRow = new HBoxContainer();
+        bottomRow.AddThemeConstantOverride("separation", 8);
+        vbox.AddChild(bottomRow);
+
+        _classDescLabel = new Label
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            ClipText = true
+        };
+        _classDescLabel.AddThemeFontSizeOverride("font_size", 12);
+        _classDescLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
+        bottomRow.AddChild(_classDescLabel);
+
+        _featsBadgeLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right };
+        _featsBadgeLabel.AddThemeFontSizeOverride("font_size", 12);
+        _featsBadgeLabel.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
+        bottomRow.AddChild(_featsBadgeLabel);
+    }
+
+    private void SelectStarterClass(string classId)
+    {
+        Match3AudioManager.Play(Match3Sfx.UiClick, 1.04f);
+        _selectedClassId = StarterClassCatalog.Resolve(classId).Id;
+        _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemStarterClassKey, _selectedClassId);
+        RefreshClassAndDailyLabels();
+    }
+
+    private void ToggleDailyMode()
+    {
+        Match3AudioManager.Play(Match3Sfx.AstrolabeTurn, _dailyMode ? 0.92f : 1.08f);
+        _dailyMode = !_dailyMode;
+        _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemDailyModeKey, _dailyMode);
+        if (_dailyMode)
+        {
+            var daily = DailyRunCatalog.Resolve(DailyRunCatalog.TodayUtcKey());
+            Match3EffectsController.TargetAscension = daily.Modifier.Ascension;
+        }
+        else
+        {
+            Match3EffectsController.TargetAscension = _ascension;
+        }
+        RefreshClassAndDailyLabels();
+    }
+
+    private void RefreshClassAndDailyLabels()
+    {
+        var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
+        _shroudCalloutLabel.Text = Match3Loc.FormatForPlatform(Match3Loc.Tr(_lang, "menu.callout.begin"));
+
+        for (var i = 0; i < StarterClassCatalog.All.Count && i < _classButtons.Length; i++)
+        {
+            var cls = StarterClassCatalog.All[i];
+            var active = string.Equals(cls.Id, _selectedClassId, StringComparison.Ordinal);
+            var label = isEn ? cls.NameEn : cls.NameZh;
+            _classButtons[i].Text = Match3Loc.FormatForPlatform(active ? $"✦ {label}" : label);
+            _classButtons[i].Modulate = active ? GothicUiTheme.BrightGold : new Color(0.76f, 0.72f, 0.78f, 0.88f);
+        }
+
+        var selected = StarterClassCatalog.Resolve(_selectedClassId);
+        var daily = DailyRunCatalog.Resolve(DailyRunCatalog.TodayUtcKey());
+        if (_dailyMode)
+        {
+            _dailyToggleBtn.Text = Match3Loc.FormatForPlatform(string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.daily.on"), daily.DateKey[5..]));
+            _dailyToggleBtn.Modulate = new Color(1.0f, 0.62f, 0.42f);
+            var mName = isEn ? daily.Modifier.NameEn : daily.Modifier.NameZh;
+            var mDesc = isEn ? daily.Modifier.DescEn : daily.Modifier.DescZh;
+            _classDescLabel.Text = Match3Loc.FormatForPlatform($"DAILY [{mName}] {mDesc}");
+            _classDescLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.74f, 0.56f));
+        }
+        else
+        {
+            _dailyToggleBtn.Text = Match3Loc.Tr(_lang, "menu.daily.off");
+            _dailyToggleBtn.Modulate = new Color(0.78f, 0.76f, 0.82f, 0.88f);
+            _classDescLabel.Text = Match3Loc.FormatForPlatform(isEn ? selected.DescEn : selected.DescZh);
+            _classDescLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
+        }
+
+        _featsBadgeLabel.Text = Match3Loc.FormatForPlatform(string.Format(
+            CultureInfo.InvariantCulture,
+            Match3Loc.Tr(_lang, "menu.feats.badge"),
+            _featsCount,
+            FeatsCatalog.All.Count));
+    }
+
 }

@@ -11,7 +11,8 @@ public enum BattleEnemyKind
     Orc = 1,      // Vampire Noble (medium HP skirmisher)
     Golem = 2,    // Blood Gargoyle Elite (high HP tank)
     Banshee = 3,  // Hex Banshee Elite (locks board gems)
-    Boss = 4      // Chapter Lord Boss (Gargoyle King / Crimson Archbishop / Dracula)
+    Boss = 4,     // Chapter Lord Boss (Gargoyle King / Crimson Archbishop / Dracula)
+    Splitter = 5  // Crimson Brood (splits into 2 fast bat-fiends on non-special kill)
 }
 
 /// <summary>Serializable runtime snapshot of one enemy on the 360-degree 2D plaza (center = 0,0).</summary>
@@ -56,6 +57,8 @@ public sealed class BattleEnemyState
     public bool IsEncoreBoss { get; set; }
     /// <summary>True while sprinting inside the A11 Scarlet Frenzy inner ring around the Sanctum.</summary>
     public bool InFrenzy { get; set; }
+    /// <summary>Remaining stun duration (seconds) from Boss Blood Ritual interrupt or shatter stun (+35% damage taken).</summary>
+    public float StunTimer { get; set; }
 
     public void SyncDistance() => Distance = MathF.Sqrt(PosX * PosX + PosY * PosY);
 }
@@ -74,6 +77,18 @@ public sealed class BattleVfxCue
     public int MercIndex { get; set; } = -1;
     /// <summary>Triggering gem color (0=Red, 1=Blue, 2=Green, 3=Yellow, 4=Purple Synergy Burst), or -1 if autonomous.</summary>
     public int GemColor { get; set; } = -1;
+}
+
+/// <summary>Lightweight 2D combat damage popup event emitted for floating damage numbers.</summary>
+public sealed class BattleDamageEvent
+{
+    public float X { get; set; }
+    public float Y { get; set; }
+    public int Amount { get; set; }
+    public bool IsCrit { get; set; }
+    public bool IsSuper { get; set; }
+    public bool IsWardBreak { get; set; }
+    public bool IsInterrupt { get; set; }
 }
 
 /// <summary>
@@ -178,6 +193,7 @@ public static class BattleRules
             BattleEnemyKind.Orc => (34, 0.42f, 0f, false),
             BattleEnemyKind.Banshee => (104, 0.36f, 7.8f, true),
             BattleEnemyKind.Golem => (178, 0.29f, 0f, true),
+            BattleEnemyKind.Splitter => (52, 0.39f, 0f, false),
             _ => (13, 0.56f, 0f, false) // Swarm Bat-Fiend: surges in dense tides and pops cleanly!
         };
 
@@ -276,7 +292,11 @@ public static class BattleRules
         BattleEnemyState enemy,
         int rawDamage,
         int? attackColor = null,
-        bool evolvedExecute = false)
+        bool evolvedExecute = false,
+        List<BattleDamageEvent>? damageLog = null,
+        bool isCrit = false,
+        bool isSuper = false,
+        bool isInterrupt = false)
     {
         if (rawDamage <= 0 || enemy.Hp <= 0)
             return 0;
@@ -284,9 +304,12 @@ public static class BattleRules
         float scaled = rawDamage;
         if (enemy.PoiseArmorTimer > 0f)
             scaled *= 0.60f;
+        if (enemy.StunTimer > 0f)
+            scaled *= 1.35f;
         if (evolvedExecute && enemy.Hp * 10 <= enemy.MaxHp * 3)
             scaled *= 1.15f;
 
+        var wardBroken = false;
         // A13: Chromatic Gem Ward on Elites (matching gem/mercenary deals 2.0x Ward-Break + shatter stun!)
         if (enemy.WardHp > 0 && enemy.WardColor >= 0)
         {
@@ -300,6 +323,7 @@ public static class BattleRules
                 if (enemy.WardHp <= 0)
                 {
                     enemy.WardHp = 0;
+                    wardBroken = true;
                     enemy.SlowTimer = Math.Max(enemy.SlowTimer, 1.5f);
                     scaled += MathF.Max(15f, enemy.WardMaxHp * 0.35f);
                 }
@@ -314,7 +338,7 @@ public static class BattleRules
         }
 
         var effective = Math.Max(1, (int)MathF.Round(scaled));
-        if (enemy.IsBoss)
+        if (enemy.IsBoss && !isInterrupt)
         {
             effective = Match3Balance.CompressBossBurstDamage(
                 effective, enemy.MaxHp, enemy.DpsWindowDamage, enemy.DpsWindowRatio, out var updatedWindow);
@@ -323,7 +347,45 @@ public static class BattleRules
 
         var dealt = Math.Min(enemy.Hp, effective);
         enemy.Hp -= dealt;
+        if (damageLog is not null && dealt > 0 && damageLog.Count < 18)
+        {
+            damageLog.Add(new BattleDamageEvent
+            {
+                X = enemy.PosX,
+                Y = enemy.PosY,
+                Amount = dealt,
+                IsCrit = isCrit,
+                IsSuper = isSuper,
+                IsWardBreak = wardBroken,
+                IsInterrupt = isInterrupt
+            });
+        }
+
         return dealt;
+    }
+
+    /// <summary>Applies Boss Blood Ritual interrupt stun (+35% vulnerability) and burst damage.</summary>
+    public static int ApplyBossRitualInterrupt(
+        List<BattleEnemyState> enemies,
+        float stunSeconds,
+        float hpFraction,
+        List<BattleDamageEvent>? damageLog = null)
+    {
+        ArgumentNullException.ThrowIfNull(enemies);
+        var kills = 0;
+        foreach (var enemy in enemies)
+        {
+            if (!enemy.IsBoss || enemy.Hp <= 0)
+                continue;
+            enemy.StunTimer = Math.Max(enemy.StunTimer, stunSeconds);
+            var burst = Math.Max(65, (int)MathF.Round(enemy.MaxHp * hpFraction));
+            _ = DealDamageToEnemy(enemy, burst, damageLog: damageLog, isSuper: true, isInterrupt: true);
+            if (enemy.Hp <= 0)
+                kills++;
+        }
+
+        enemies.RemoveAll(static e => e.Hp <= 0);
+        return kills;
     }
 
     /// <summary>Returns the horde pack spawn interval in seconds for <paramref name="stage" /> and <paramref name="ascension" />.</summary>
@@ -358,7 +420,9 @@ public static class BattleRules
         float? matchNormX = null,
         float? matchNormY = null,
         int? attackColor = null,
-        bool evolvedExecute = false)
+        bool evolvedExecute = false,
+        List<BattleDamageEvent>? damageLog = null,
+        bool isCrit = false)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         firstTargetId = -1;
@@ -380,7 +444,7 @@ public static class BattleRules
             var effectiveBudget = (int)MathF.Round(remaining * zoneMult);
             if (enemy.IsBoss || enemy.WardHp > 0 || enemy.PoiseArmorTimer > 0f)
             {
-                var dealt = DealDamageToEnemy(enemy, effectiveBudget, attackColor, evolvedExecute);
+                var dealt = DealDamageToEnemy(enemy, effectiveBudget, attackColor, evolvedExecute, damageLog, isCrit);
                 if (enemy.IsBoss)
                 {
                     remaining = 0;
@@ -393,7 +457,7 @@ public static class BattleRules
             }
             else
             {
-                var dealt = DealDamageToEnemy(enemy, effectiveBudget, attackColor, evolvedExecute);
+                var dealt = DealDamageToEnemy(enemy, effectiveBudget, attackColor, evolvedExecute, damageLog, isCrit);
                 var rawSpent = (int)MathF.Ceiling(dealt / zoneMult);
                 remaining = Math.Max(0, remaining - rawSpent);
             }
@@ -471,7 +535,9 @@ public static class BattleRules
         float burnSeconds = 0f,
         int ascension = 0,
         int? attackColor = null,
-        bool evolvedExecute = false)
+        bool evolvedExecute = false,
+        List<BattleDamageEvent>? damageLog = null,
+        bool isSuper = false)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         if (enemies.Count == 0)
@@ -486,7 +552,7 @@ public static class BattleRules
             if (dx * dx + dy * dy > r2)
                 continue;
 
-            _ = DealDamageToEnemy(enemy, damage, attackColor, evolvedExecute);
+            _ = DealDamageToEnemy(enemy, damage, attackColor, evolvedExecute, damageLog, isSuper: isSuper);
             if (knockback > 0f)
                 PushRadiallyOutward(enemy, knockback, ascension: ascension);
             if (slowSeconds > 0f)
@@ -518,7 +584,9 @@ public static class BattleRules
         float knockback = 0f,
         int ascension = 0,
         int? attackColor = null,
-        bool evolvedExecute = false)
+        bool evolvedExecute = false,
+        List<BattleDamageEvent>? damageLog = null,
+        bool isSuper = false)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         if (enemies.Count == 0 || damage <= 0)
@@ -538,7 +606,7 @@ public static class BattleRules
             if (perp > halfWidth)
                 continue;
 
-            _ = DealDamageToEnemy(enemy, damage, attackColor, evolvedExecute);
+            _ = DealDamageToEnemy(enemy, damage, attackColor, evolvedExecute, damageLog, isSuper: isSuper);
             if (knockback > 0f)
                 PushRadiallyOutward(enemy, knockback, ascension: ascension);
             if (enemy.Hp <= 0)
@@ -556,7 +624,9 @@ public static class BattleRules
         int damage,
         out List<(float X, float Y)> hitPoints,
         int? attackColor = null,
-        bool evolvedExecute = false)
+        bool evolvedExecute = false,
+        List<BattleDamageEvent>? damageLog = null,
+        bool isSuper = false)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         hitPoints = [];
@@ -572,7 +642,7 @@ public static class BattleRules
         {
             visited.Add(current.Id);
             hitPoints.Add((current.PosX, current.PosY));
-            _ = DealDamageToEnemy(current, damage, attackColor, evolvedExecute);
+            _ = DealDamageToEnemy(current, damage, attackColor, evolvedExecute, damageLog, isSuper: isSuper);
             if (current.Hp <= 0)
                 kills++;
 
@@ -681,6 +751,10 @@ public static class BattleRules
             if (enemy.PoiseArmorTimer > 0f)
                 enemy.PoiseArmorTimer = Math.Max(0f, enemy.PoiseArmorTimer - deltaSeconds);
 
+            var stunned = enemy.StunTimer > 0f;
+            if (stunned)
+                enemy.StunTimer = Math.Max(0f, enemy.StunTimer - deltaSeconds);
+
             if (enemy.BurnTimer > 0f)
             {
                 enemy.BurnTimer = Math.Max(0f, enemy.BurnTimer - deltaSeconds);
@@ -690,7 +764,7 @@ public static class BattleRules
             enemy.SyncDistance();
             enemy.InFrenzy = scarletFrenzy && enemy.Distance <= Match3Balance.ScarletFrenzyRadius && effectiveSpeedMult > 0f;
             var frenzyMult = enemy.InFrenzy ? 1.45f : 1.0f;
-            var step = enemy.Speed * effectiveSpeedMult * slowMult * frenzyMult * deltaSeconds;
+            var step = stunned ? 0f : enemy.Speed * effectiveSpeedMult * slowMult * frenzyMult * deltaSeconds;
             if (enemy.Distance > 0.001f)
             {
                 var newDist = Math.Max(0f, enemy.Distance - step);
@@ -762,6 +836,12 @@ public static class BattleRules
     public static List<BattleVfxCue> DeserializeVfxCues(string? json) =>
         string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<BattleVfxCue>>(json, _jsonOptions) ?? []);
 
+    public static string SerializeDamageEvents(List<BattleDamageEvent> events) =>
+        JsonSerializer.Serialize(events, _jsonOptions);
+
+    public static List<BattleDamageEvent> DeserializeDamageEvents(string? json) =>
+        string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<BattleDamageEvent>>(json, _jsonOptions) ?? []);
+
     private static BattleEnemyKind SelectEnemyKind(int id, int stage, bool earlyDenseElites)
     {
         // A1 mixes Golems & Banshees earlier and denser into the Vampire-Survivors tide!
@@ -774,6 +854,8 @@ public static class BattleRules
             return BattleEnemyKind.Golem;
         if (stage >= bansheeMinStage && id % bansheeMod == 0)
             return BattleEnemyKind.Banshee;
+        if (stage >= 3 && id % 8 == 0)
+            return BattleEnemyKind.Splitter;
         if (stage >= 5 ? (id % 5 == 0) : (id % 4 == 0))
             return BattleEnemyKind.Orc;
         return BattleEnemyKind.Goblin;

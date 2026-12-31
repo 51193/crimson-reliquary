@@ -414,7 +414,7 @@ public sealed class Match3SessionIntegrationTests
         Assert.DoesNotContain(Match3Keys.BoardVisualBusy, sceneJson, StringComparison.Ordinal);
     }
 
-    private static OrigoHost CreateMatch3Host(bool includeBattle = false, SafeInMemoryFileSystem? fs = null)
+    internal static OrigoHost CreateMatch3Host(bool includeBattle = false, SafeInMemoryFileSystem? fs = null)
     {
         fs ??= new SafeInMemoryFileSystem();
         fs.WriteAllText("/entry/entry.json",

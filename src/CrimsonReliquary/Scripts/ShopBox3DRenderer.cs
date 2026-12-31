@@ -976,7 +976,7 @@ public partial class ShopBox3DRenderer : Node
                 ? new Color(0.42f, 0.40f, 0.44f, 0.72f)
                 : (offer.Kind == ShopOfferKind.Mercenary ? new Color(1.24f, 1.24f, 1.28f) : new Color(1.08f, 1.08f, 1.08f));
 
-            slot.TitleLabel.Text = isPair && !offer.Purchased ? $"★ {title}" : title;
+            slot.TitleLabel.Text = isPair && !offer.Purchased ? Match3Loc.FormatForPlatform($"{Match3Loc.Tr(lang, "shop.synergy_ready")} {title}") : title;
             slot.TitleLabel.Modulate = offer.Purchased
                 ? new Color(0.45f, 0.44f, 0.48f)
                 : (isPair ? GothicUiTheme.BrightGold : GothicUiTheme.ParchmentIvory);
