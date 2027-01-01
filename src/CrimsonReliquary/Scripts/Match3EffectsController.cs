@@ -812,11 +812,6 @@ public partial class Match3EffectsController : Node
             _studyRig.WindowVistaShader.SetShaderParameter("u_eclipse", _eclipseBlend);
             _studyRig.WindowVistaShader.SetShaderParameter("u_time", _elapsed);
 
-            // Fade out the additive red moon halo once the A12..A15 Black-Core Total Eclipse forms so the dark obsidian core pops!
-            var haloFade = 1.0f - Mathf.Clamp((_eclipseBlend - 0.62f) / 0.36f, 0f, 0.88f);
-            var haloCol = new Color(0.72f, 0.86f, 1.0f, 0.36f * haloFade).Lerp(new Color(1.0f, 0.16f, 0.22f, 0.50f * haloFade), _eclipseBlend);
-            _studyRig.WindowHaloMaterial.AlbedoColor = haloCol;
-
             // Animate 28 delicate window-shaft cathedral dust motes (silver-pearl at A0 -> glowing crimson cinders at A15!)
             if (GodotObject.IsInstanceValid(_studyRig.DustMoteMaterial))
             {
