@@ -487,11 +487,11 @@ public partial class ShopBox3DRenderer : Node
             var bodyMat = GothicCharacterFactory.CreatePbrMaterial(
                 "pbr_walnut",
                 new Color(0.68f, 0.36f, 0.24f),
-                metallic: 0.04f,
-                roughness: 0.58f,
+                metallic: 0.02f,
+                roughness: 0.76f,
                 normalScale: 0.72f,
                 uvScale: 0.44f,
-                specular: 0.34f);
+                specular: 0.16f);
             var rimMat = new StandardMaterial3D
             {
                 AlbedoColor = new Color(0.88f, 0.72f, 0.40f),
@@ -621,7 +621,7 @@ public partial class ShopBox3DRenderer : Node
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Modulate = new Color(1.0f, 0.96f, 0.86f),
                 OutlineModulate = new Color(0.02f, 0.01f, 0.02f),
-                OutlineSize = 5,
+                OutlineSize = 7,
                 Position = new Vector3(textLeftX, 0.71f, baySize.Z * 0.5f + 0.036f),
                 Shaded = false
             };

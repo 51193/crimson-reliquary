@@ -535,9 +535,9 @@ public partial class Match3EffectsController : Node
             env.VolumetricFogEnabled = false;
             env.AmbientLightSkyContribution = 0.34f;
             env.GlowEnabled = true;
-            env.GlowIntensity = 0.48f;
-            env.GlowBloom = 0.14f;
-            env.GlowHdrThreshold = 1.02f;
+            env.GlowIntensity = 0.32f;
+            env.GlowBloom = 0.06f;
+            env.GlowHdrThreshold = 1.18f;
         }
     }
 
