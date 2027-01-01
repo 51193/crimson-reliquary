@@ -315,12 +315,20 @@ public partial class DebugShowcaseController : CanvasLayer
         grid.AddThemeConstantOverride("v_separation", 12);
         scroll.AddChild(grid);
 
-        foreach (var w in ArsenalCatalog.AllWeapons)
+        // Stress-test the longest Named Talent Pages from TalentCatalog alongside Supply items!
+        var longestTalents = TalentCatalog.AllNodes
+            .OrderByDescending(static n => n.DescEn.Length)
+            .Take(12)
+            .ToList();
+
+        foreach (var node in longestTalents)
         {
+            var theme = TalentCatalog.FindTheme(node.ThemeId);
+            var border = theme is not null ? Color.FromHtml(theme.AccentHex) : GothicUiTheme.BrightGold;
             var card = new PanelContainer { CustomMinimumSize = new Vector2(360, 128) };
             card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
                 new Color(0.11f, 0.065f, 0.055f, 0.96f),
-                new Color(0.92f, 0.28f, 0.30f, 0.92f),
+                border,
                 borderWidth: 2,
                 cornerRadius: 4,
                 shadowSize: 0));
@@ -337,17 +345,17 @@ public partial class DebugShowcaseController : CanvasLayer
             vb.AddThemeConstantOverride("separation", 4);
             m.AddChild(vb);
 
-            var (zhName, zhDesc) = Match3Loc.TrArsenal(Match3Loc.LangZh, w.Id, w.Name, w.Description);
-            var t = new Label { Text = $"{w.Name} / {zhName}  ({w.BaseCost}g)", ClipText = true };
+            var price = TalentCatalog.ComputeTalentPageCost(node, 1f);
+            var t = new Label { Text = $"{node.NameEn} [{node.TierBadgeEn}] / {node.NameZh}  ({price}g)", ClipText = true };
             t.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
             t.AddThemeFontSizeOverride("font_size", 14);
             vb.AddChild(t);
 
-            var dEn = new Label { Text = $"EN: {w.Description}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            var dEn = new Label { Text = $"EN ({node.DescEn.Length}): {node.DescEn}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
             dEn.AddThemeFontSizeOverride("font_size", 12);
             vb.AddChild(dEn);
 
-            var dZh = new Label { Text = $"ZH: {zhDesc}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            var dZh = new Label { Text = $"ZH ({node.DescZh.Length}): {node.DescZh}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
             dZh.AddThemeFontSizeOverride("font_size", 12);
             dZh.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
             vb.AddChild(dZh);
@@ -521,6 +529,29 @@ public partial class DebugShowcaseController : CanvasLayer
                 SetOpen(false);
             }
         });
+        AddDebugAction(actRow, "Spawn XP & Gold Burst", () =>
+        {
+            var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
+            if (battle is not null)
+            {
+                battle.SetData(Match3Keys.BattleStarted, true);
+                var drops = BattleRules.DeserializeDrops(battle.TryGetData<string>(Match3Keys.BattleDropsJson, out var dj) ? dj : null);
+                var nextId = battle.TryGetData<int>(Match3Keys.BattleNextDropId, out var nid) ? Math.Max(1, nid) : 1;
+                var rng = new Random(42);
+                BattleRules.SpawnDropsForKill(drops, ref nextId, BattleEnemyKind.Boss, 2.8f, 1.4f, max => rng.Next(max));
+                BattleRules.SpawnDropsForKill(drops, ref nextId, BattleEnemyKind.Golem, -2.8f, -1.6f, max => rng.Next(max));
+                BattleRules.SpawnDropsForKill(drops, ref nextId, BattleEnemyKind.Orc, 2.4f, -2.0f, max => rng.Next(max));
+                battle.SetData(Match3Keys.BattleDropsJson, BattleRules.SerializeDrops(drops));
+                battle.SetData(Match3Keys.BattleNextDropId, nextId);
+                SetOpen(false);
+            }
+        });
+        AddDebugAction(actRow, "Open Pre-Run Ban Board", () =>
+        {
+            var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
+            battle?.InvokeStrategy(Match3Keys.BattleOpenPrepActive);
+            SetOpen(false);
+        });
 
         return box;
     }
@@ -540,9 +571,14 @@ public partial class DebugShowcaseController : CanvasLayer
         foreach (var c in StarterClassCatalog.All)
             sb.Append("• ").Append(c.NameEn).Append(" / ").Append(c.NameZh).Append(" — ").Append(c.DescEn).Append('\n');
 
-        sb.Append("\n[color=#f4ca6e][b]ACTIVE AUGMENTS CATALOG (").Append(AugmentCatalog.All.Count).Append(")[/b][/color]\n");
-        foreach (var a in AugmentCatalog.All)
-            sb.Append("• [").Append(a.Rarity).Append("] ").Append(a.Name).Append(" — ").Append(a.Description.Replace("\n", " ")).Append('\n');
+        sb.Append("\n[color=#f4ca6e][b]UNIFIED TALENT THEMES & NODES (").Append(TalentCatalog.AllThemes.Count).Append(" Themes / ").Append(TalentCatalog.AllNodes.Count).Append(" Nodes)[/b][/color]\n");
+        foreach (var theme in TalentCatalog.AllThemes)
+        {
+            var catTag = theme.Category == ThemeCategory.Core ? "CORE" : "SUPPORT";
+            sb.Append("\n[color=").Append(theme.AccentHex).Append("][b][").Append(catTag).Append("] ").Append(theme.NameEn).Append(" / ").Append(theme.NameZh).Append("[/b][/color] — ").Append(theme.SummaryEn).Append('\n');
+            foreach (var node in TalentCatalog.GetNodesInTheme(theme.Id))
+                sb.Append("  • [").Append(node.TierBadgeEn).Append(" | ").Append(node.Rarity).Append("] ").Append(node.NameEn).Append(" / ").Append(node.NameZh).Append(" — ").Append(node.DescEn).Append('\n');
+        }
 
         rtb.Text = sb.ToString();
         return rtb;

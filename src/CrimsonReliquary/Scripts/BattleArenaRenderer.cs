@@ -28,6 +28,7 @@ public partial class BattleArenaRenderer : Node
 
     private readonly Match3Entry _entry;
     private readonly Dictionary<int, EnemyVisual> _enemyVisuals = [];
+    private readonly Dictionary<int, DropVisual> _dropVisuals = [];
     private readonly List<MercVisual> _mercVisuals = [];
     private readonly List<ActiveProjectile> _projectiles = [];
     private readonly List<ActiveDeathBurst> _bursts = [];
@@ -44,6 +45,11 @@ public partial class BattleArenaRenderer : Node
     private int _lastVfxSeq;
     private int _lastDamageSeq;
     private int _lastSanctumHitSeq;
+    private int _lastXpPickupSeq;
+    private int _lastGoldPickupSeq;
+    private int _lastLevelUpSeq;
+    private int _xpChimeStreak;
+    private float _xpChimeStreakTimer;
     private readonly List<FloatingDamagePopup> _damagePopups = [];
     private string _renderedMercsKey = string.Empty;
     private float _elapsed;
@@ -65,7 +71,11 @@ public partial class BattleArenaRenderer : Node
     private GothicCharacterFactory.HeroRig? _heroRig;
     private Node3D? _mercsRoot;
     private Node3D? _enemiesRoot;
+    private Node3D? _dropsRoot;
     private Node3D? _fxRoot;
+    private Mesh? _xpCrystalMesh;
+    private Mesh? _goldCoinMesh;
+    private readonly Dictionary<BattleDropKind, StandardMaterial3D> _dropMaterials = [];
     private Node3D? _bossBarRoot;
     private MeshInstance3D? _bossBarFill;
     private Label3D? _bossBarLabel;
@@ -114,6 +124,11 @@ public partial class BattleArenaRenderer : Node
             _lastVfxSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleVfxSeq);
             _lastDamageSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleDamageSeq);
             _lastSanctumHitSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHitSeq);
+            _lastXpPickupSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleXpPickupSeq);
+            _lastGoldPickupSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleGoldPickupSeq);
+            _lastLevelUpSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleLevelUpSeq);
+            _xpChimeStreak = 0;
+            _xpChimeStreakTimer = 0f;
             _damagePopups.Clear();
             _renderedMercsKey = string.Empty;
             _heroRecoilX = 0f;
@@ -145,8 +160,53 @@ public partial class BattleArenaRenderer : Node
         var vfxSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleVfxSeq);
         var damageSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleDamageSeq);
         var sanctumHitSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHitSeq);
+        var xpPickupSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleXpPickupSeq);
+        var goldPickupSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleGoldPickupSeq);
+        var levelUpSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleLevelUpSeq);
+        var drops = BattleRules.DeserializeDrops(EntityDataReader.ReadString(battle, Match3Keys.BattleDropsJson));
 
         SyncMercenaries(mercsJson);
+        SyncDrops(drops, dt);
+
+        _xpChimeStreakTimer = MathF.Max(0f, _xpChimeStreakTimer - dt);
+        if (_xpChimeStreakTimer <= 0f)
+            _xpChimeStreak = 0;
+
+        if (xpPickupSeq > _lastXpPickupSeq)
+        {
+            _lastXpPickupSeq = xpPickupSeq;
+            var pitch = MathF.Min(1.52f, 1.02f + _xpChimeStreak * 0.055f);
+            _xpChimeStreak = Math.Min(10, _xpChimeStreak + 1);
+            _xpChimeStreakTimer = 0.75f;
+            Match3AudioManager.Play(Match3Sfx.TileSelect, pitch);
+        }
+        else if (xpPickupSeq < _lastXpPickupSeq)
+        {
+            _lastXpPickupSeq = xpPickupSeq;
+        }
+
+        if (goldPickupSeq > _lastGoldPickupSeq)
+        {
+            _lastGoldPickupSeq = goldPickupSeq;
+            Match3AudioManager.Play(Match3Sfx.ShopBuy, 1.24f);
+        }
+        else if (goldPickupSeq < _lastGoldPickupSeq)
+        {
+            _lastGoldPickupSeq = goldPickupSeq;
+        }
+
+        if (levelUpSeq > _lastLevelUpSeq)
+        {
+            _lastLevelUpSeq = levelUpSeq;
+            var wardPos = new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.28f);
+            SpawnShockRing(wardPos, new Color(1.0f, 0.88f, 0.36f), maxScale: 7.4f, lifetime: 0.52f);
+            SpawnTimedParticleBurst(wardPos, new Color(1.0f, 0.94f, 0.55f), new Color(0.35f, 0.92f, 1.0f), amount: 28, speed: 4.8f);
+            Match3AudioManager.Play(Match3Sfx.ShopEvolve, 1.08f);
+        }
+        else if (levelUpSeq < _lastLevelUpSeq)
+        {
+            _lastLevelUpSeq = levelUpSeq;
+        }
 
         // Resolve hero crossbow bolt target BEFORE SyncEnemies removes enemies slain by this exact shot.
         if (attackSeq > _lastAttackSeq)
@@ -312,6 +372,9 @@ public partial class BattleArenaRenderer : Node
 
         _enemiesRoot = new Node3D { Name = "Enemies" };
         root.AddChild(_enemiesRoot);
+
+        _dropsRoot = new Node3D { Name = "PhysicalDrops" };
+        root.AddChild(_dropsRoot);
 
         _fxRoot = new Node3D { Name = "BattleFx" };
         root.AddChild(_fxRoot);
@@ -1639,6 +1702,7 @@ public partial class BattleArenaRenderer : Node
     private void ResetVisuals()
     {
         _enemyVisuals.Clear();
+        _dropVisuals.Clear();
         _mercVisuals.Clear();
         _projectiles.Clear();
         _bursts.Clear();
@@ -1649,8 +1713,122 @@ public partial class BattleArenaRenderer : Node
         _bossBarRoot = null;
         _bossBarFill = null;
         _bossBarLabel = null;
+        _dropsRoot = null;
         _renderedMercsKey = string.Empty;
         HasActiveCombatProjectiles = false;
+    }
+
+    private void SyncDrops(List<BattleDropItem> drops, float dt)
+    {
+        if (_dropsRoot is null || !GodotObject.IsInstanceValid(_dropsRoot))
+            return;
+
+        EnsureDropAssets();
+        var liveIds = new HashSet<int>(drops.Count);
+        for (var i = 0; i < drops.Count; i++)
+        {
+            var item = drops[i];
+            liveIds.Add(item.Id);
+            var world = ArenaToWorld(item.PosX, item.PosY);
+            var bob = MathF.Sin(_elapsed * 5.2f + item.Id * 0.9f) * 0.055f;
+            var targetPos = new Vector3(world.X, world.Y, _plazaWorldZ + (item.Magnetized ? 0.36f : 0.24f) + bob);
+
+            if (!_dropVisuals.TryGetValue(item.Id, out var vis))
+            {
+                var isGold = item.Kind == BattleDropKind.Gold;
+                var scale = item.Kind switch
+                {
+                    BattleDropKind.XpBoss => 0.24f,
+                    BattleDropKind.XpElite => 0.19f,
+                    BattleDropKind.XpMedium => 0.15f,
+                    BattleDropKind.Gold => 0.145f,
+                    _ => 0.125f
+                };
+                var meshInst = new MeshInstance3D
+                {
+                    Name = $"Drop_{item.Id}",
+                    Mesh = isGold ? _goldCoinMesh : _xpCrystalMesh,
+                    MaterialOverride = GetOrCreateDropMaterial(item.Kind),
+                    Position = targetPos,
+                    Scale = Vector3.One * scale,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                };
+                _dropsRoot.AddChild(meshInst);
+                vis = new DropVisual { Node = meshInst, BaseScale = scale, IsGold = isGold };
+                _dropVisuals[item.Id] = vis;
+            }
+
+            if (!GodotObject.IsInstanceValid(vis.Node))
+                continue;
+
+            var follow = MathF.Min(1f, dt * (item.Magnetized ? 26f : 18f));
+            vis.Node.Position = vis.Node.Position.Lerp(targetPos, follow);
+            if (vis.IsGold)
+            {
+                vis.Node.Rotation = new Vector3(MathF.PI * 0.5f, _elapsed * 4.8f + item.Id, 0f);
+            }
+            else
+            {
+                var stretch = item.Magnetized ? 1.38f : 1.0f;
+                vis.Node.Rotation = new Vector3(_elapsed * 2.2f + item.Id, _elapsed * 3.8f, 0f);
+                vis.Node.Scale = new Vector3(vis.BaseScale, vis.BaseScale * stretch, vis.BaseScale);
+            }
+        }
+
+        if (_dropVisuals.Count > liveIds.Count)
+        {
+            var stale = new List<int>();
+            foreach (var kv in _dropVisuals)
+            {
+                if (!liveIds.Contains(kv.Key))
+                    stale.Add(kv.Key);
+            }
+            foreach (var id in stale)
+            {
+                if (_dropVisuals.TryGetValue(id, out var vis) && GodotObject.IsInstanceValid(vis.Node))
+                    vis.Node.QueueFree();
+                _dropVisuals.Remove(id);
+            }
+        }
+    }
+
+    private void EnsureDropAssets()
+    {
+        _xpCrystalMesh ??= new SphereMesh { Radius = 0.55f, Height = 1.45f, RadialSegments = 5, Rings = 2 };
+        _goldCoinMesh ??= new CylinderMesh { TopRadius = 0.52f, BottomRadius = 0.52f, Height = 0.16f, RadialSegments = 12 };
+    }
+
+    private StandardMaterial3D GetOrCreateDropMaterial(BattleDropKind kind)
+    {
+        if (_dropMaterials.TryGetValue(kind, out var cached))
+            return cached;
+
+        var (albedo, emission, energy, metallic, rough) = kind switch
+        {
+            BattleDropKind.XpBoss => (new Color(1.0f, 0.84f, 0.34f), new Color(1.0f, 0.62f, 0.18f), 2.1f, 0.35f, 0.18f),
+            BattleDropKind.XpElite => (new Color(0.84f, 0.44f, 1.0f), new Color(0.76f, 0.28f, 1.0f), 1.85f, 0.25f, 0.20f),
+            BattleDropKind.XpMedium => (new Color(0.28f, 0.96f, 0.68f), new Color(0.18f, 0.88f, 0.56f), 1.65f, 0.20f, 0.22f),
+            BattleDropKind.Gold => (new Color(1.0f, 0.84f, 0.28f), new Color(0.95f, 0.72f, 0.16f), 1.35f, 0.85f, 0.22f),
+            _ => (new Color(0.32f, 0.88f, 1.0f), new Color(0.20f, 0.76f, 1.0f), 1.60f, 0.20f, 0.22f)
+        };
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = albedo,
+            Metallic = metallic,
+            Roughness = rough,
+            EmissionEnabled = true,
+            Emission = emission,
+            EmissionEnergyMultiplier = energy
+        };
+        _dropMaterials[kind] = mat;
+        return mat;
+    }
+
+    private sealed class DropVisual
+    {
+        public required MeshInstance3D Node { get; init; }
+        public float BaseScale { get; init; }
+        public bool IsGold { get; init; }
     }
 
     private void UpdateArenaBossBar(BattleEnemyState? boss)

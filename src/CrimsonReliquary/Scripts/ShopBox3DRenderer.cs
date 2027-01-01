@@ -958,8 +958,9 @@ public partial class ShopBox3DRenderer : Node
             slot.CradleRoot.Visible = false;
             var offer = offers[offerIdx];
             var (title, desc, _, isPair) = DescribeOffer(lang, offer, weapons, accessories, mercs);
+            var ownedAugIds = ownedAugsModel.Items.IsDefault ? [] : ownedAugsModel.Items;
             var (canBuy, blockReason) = EvaluateBuyState(
-                isEn, offer, gold, sanctumHp, sanctumMaxHp, weapons, accessories, mercs, maxMercs, maxWeaponLevel);
+                isEn, offer, gold, sanctumHp, sanctumMaxHp, weapons, accessories, mercs, ownedAugIds, maxMercs, maxWeaponLevel);
 
             slot.Purchased = offer.Purchased;
             slot.CanAfford = canBuy;
@@ -1101,6 +1102,7 @@ public partial class ShopBox3DRenderer : Node
         IReadOnlyList<OwnedWeaponState> weapons,
         IReadOnlyList<string> accessories,
         List<OwnedMercenaryState> mercs,
+        IReadOnlyList<string> ownedTalents,
         int maxMercs,
         int maxWeaponLevel)
     {
@@ -1109,6 +1111,11 @@ public partial class ShopBox3DRenderer : Node
 
         switch (offer.Kind)
         {
+            case ShopOfferKind.TalentPage:
+                if (ownedTalents.Contains(offer.ItemId))
+                    return (false, isEn ? "Owned" : "已拥有");
+                break;
+
             case ShopOfferKind.Weapon:
                 var ownedW = weapons.FirstOrDefault(w => string.Equals(w.Id, offer.ItemId, StringComparison.Ordinal));
                 if (ownedW is not null)
