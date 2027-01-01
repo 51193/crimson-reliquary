@@ -1667,22 +1667,29 @@ public partial class Match3Hud : CanvasLayer
         }
     }
 
-    private static string ResolveAugmentEmblemFile(AugmentDefinition def) => def.Id switch
+    private static string ResolveAugmentEmblemFile(AugmentDefinition def)
     {
-        "sharp_blade" or "lucky_crit" or "crit_overload" or "color_red_fury" or "greedy_overflow" or "overkill_detonate" or "last_stand" => "ui_augment_blade.png",
-        "combo_frost_nova" or "frost_aura_1" or "active_time_freeze" or "heavy_knockback" or "active_shockwave" => "ui_augment_frost.png",
-        "god_longinus" or "active_cross_laser" or "dual_cross_line" or "alchemy_color_bomb" or "active_prism_forge" or "color_bomb_factory" => "ui_augment_longinus.png",
-        "swift_board" or "cd_haste" or "board_expand_9" or "board_expand_10" or "free_swap" or "combo_time_dilation" or "god_eclipse_watch" or "fate_dice" => "ui_augment_gear.png",
-        "compound_chalice" or "blood_loan" or "topaz_gold" or "black_market_vip" or "four_choices" or "blood_prophet" => "ui_augment_chalice.png",
-        "star_meteor" or "bomb_mastery_1" or "bomb_2x2" or "bomb_mega_5x5" or "active_pinpoint_bomb" or "active_chaos_shuffle" or "natural_special_1" or "combo_perpetual" => "ui_augment_storm.png",
-        "merc_arsenal" or "merc_commander" or "master_smith" => "ui_augment_crossbow.png",
-        _ => def.Rarity switch
+        var node = TalentCatalog.FindNode(def.Id);
+        return node?.ThemeId switch
         {
-            AugmentRarity.Prismatic => "ui_augment_prismatic.png",
-            AugmentRarity.Gold => "ui_augment_gold.png",
-            _ => "ui_augment_silver.png"
-        }
-    };
+            "silver_order" => "ui_augment_crossbow.png",
+            "consecrated_pyre" => "ui_augment_storm.png",
+            "crimson_covenant" => "ui_augment_blade.png",
+            "tempest_judgement" => "ui_augment_storm.png",
+            "cathedral_bastion" => "ui_augment_frost.png",
+            "arcane_horology" => "ui_augment_longinus.png",
+            "gilded_market" => "ui_augment_chalice.png",
+            "tome_of_fate" => "ui_augment_chalice.png",
+            "hextech_haste" => "ui_augment_gear.png",
+            "relic_smithing" => "ui_augment_blade.png",
+            _ => def.Rarity switch
+            {
+                AugmentRarity.Prismatic => "ui_augment_prismatic.png",
+                AugmentRarity.Gold => "ui_augment_gold.png",
+                _ => "ui_augment_silver.png"
+            }
+        };
+    }
 
     private static string FormatAugmentDescBbcode(string rawDesc, string accentHex)
     {

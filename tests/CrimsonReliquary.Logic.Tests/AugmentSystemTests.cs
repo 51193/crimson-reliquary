@@ -20,23 +20,23 @@ public sealed class AugmentSystemTests
                 seenWithoutPrereq.Add(c);
         }
 
-        // Tier II / Tier III chain augments must NEVER appear before their prerequisite is owned.
-        Assert.DoesNotContain("bomb_2x2", seenWithoutPrereq);
-        Assert.DoesNotContain("bomb_mega_5x5", seenWithoutPrereq);
-        Assert.DoesNotContain("board_expand_10", seenWithoutPrereq);
-        Assert.DoesNotContain("alchemy_color_bomb", seenWithoutPrereq);
+        // Tier II..V chain talents must NEVER appear before their prerequisite is owned.
+        Assert.DoesNotContain("t_dm_2", seenWithoutPrereq);
+        Assert.DoesNotContain("t_dm_5", seenWithoutPrereq);
+        Assert.DoesNotContain("t_bd_4", seenWithoutPrereq);
+        Assert.DoesNotContain("t_lg_5", seenWithoutPrereq);
 
-        // Once bomb_mastery_1 is owned, bomb_2x2 becomes eligible (while bomb_mega_5x5 still waits).
+        // Once t_dm_1 is owned, t_dm_2 becomes eligible (while t_dm_5 still waits for tier 4).
         var seenAfterTier1 = new HashSet<string>(StringComparer.Ordinal);
-        for (var i = 0; i < 60; i++)
+        for (var i = 0; i < 120; i++)
         {
-            var choices = AugmentCatalog.GenerateDraftChoices(["bomb_mastery_1"], [], draftNumber: 1, max => rng.Next(max));
+            var choices = AugmentCatalog.GenerateDraftChoices(["t_dm_1"], [], draftNumber: 1, max => rng.Next(max));
             foreach (var c in choices)
                 seenAfterTier1.Add(c);
         }
 
-        Assert.Contains("bomb_2x2", seenAfterTier1);
-        Assert.DoesNotContain("bomb_mega_5x5", seenAfterTier1);
+        Assert.Contains("t_dm_2", seenAfterTier1);
+        Assert.DoesNotContain("t_dm_5", seenAfterTier1);
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class AugmentSystemTests
 
         Assert.False(MatchResolver.Resolve(grid).HasMatches);
 
-        var stats = AugmentCatalog.EvaluateStats(["bomb_mastery_1", "bomb_2x2"]);
+        var stats = AugmentCatalog.EvaluateStats(["t_dm_1", "t_dm_2"]);
         var res = MatchResolver.Resolve(grid, augments: stats);
 
         Assert.True(res.HasMatches);
@@ -83,7 +83,7 @@ public sealed class AugmentSystemTests
         var bombRes = MatchResolver.ResolveTargetedSkill(grid, new CellPos(2, 2), "active_pinpoint_bomb");
         Assert.Equal(9, bombRes.ClearedCells.Count);
 
-        var megaStats = AugmentCatalog.EvaluateStats(["bomb_mastery_1", "bomb_2x2", "bomb_mega_5x5"]);
+        var megaStats = AugmentCatalog.EvaluateStats(["t_dm_1", "t_dm_2", "active_pinpoint_bomb", "t_dm_4", "t_dm_5"]);
         var megaBombRes = MatchResolver.ResolveTargetedSkill(grid, new CellPos(2, 2), "active_pinpoint_bomb", megaStats);
         Assert.Equal(25, megaBombRes.ClearedCells.Count);
 

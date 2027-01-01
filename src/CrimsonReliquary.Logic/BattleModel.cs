@@ -91,6 +91,30 @@ public sealed class BattleDamageEvent
     public bool IsInterrupt { get; set; }
 }
 
+/// <summary>Category of physical collectible drop spilled by a slain enemy on the 2D plaza.</summary>
+public enum BattleDropKind
+{
+    XpSmall = 0,
+    XpMedium = 1,
+    XpElite = 2,
+    XpBoss = 3,
+    Gold = 4
+}
+
+/// <summary>Serializable physical XP crystal or Gold coin drifting toward the central Sanctum.</summary>
+public sealed class BattleDropItem
+{
+    public int Id { get; set; }
+    public BattleDropKind Kind { get; set; }
+    public int Value { get; set; }
+    public float PosX { get; set; }
+    public float PosY { get; set; }
+    public float VelX { get; set; }
+    public float VelY { get; set; }
+    public float Age { get; set; }
+    public bool Magnetized { get; set; }
+}
+
 /// <summary>
 ///     Pure deterministic 360-degree 2D Vampire-Survivors-style arena combat rules.
 ///     Hero &amp; mercenaries defend the central Sanctum Bastion at (0,0) while hordes of swarm
@@ -841,6 +865,182 @@ public static class BattleRules
 
     public static List<BattleDamageEvent> DeserializeDamageEvents(string? json) =>
         string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<BattleDamageEvent>>(json, _jsonOptions) ?? []);
+
+    /// <summary>Maximum simultaneous physical drops kept on the plaza before coalescing oldest same-kind drops.</summary>
+    public const int MaxConcurrentDrops = 120;
+
+    /// <summary>Computes the XP required to advance from <paramref name="level" /> (1-based) to <c>level + 1</c>.</summary>
+    public static int XpRequiredForLevel(int level)
+    {
+        var l = Math.Max(1, level) - 1;
+        return 38 + l * 20 + l * l * 2;
+    }
+
+    /// <summary>
+    ///     Spawns physical XP crystal and Gold coin drops at a slain enemy's 2D position.
+    ///     Coalesces into nearby drops if the plaza exceeds <see cref="MaxConcurrentDrops" /> so zero XP/Gold is lost.
+    /// </summary>
+    public static void SpawnDropsForKill(
+        List<BattleDropItem> drops,
+        ref int nextDropId,
+        BattleEnemyKind kind,
+        float posX,
+        float posY,
+        Func<int, int> nextInt)
+    {
+        ArgumentNullException.ThrowIfNull(drops);
+        ArgumentNullException.ThrowIfNull(nextInt);
+
+        if (kind == BattleEnemyKind.Boss)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.XpBoss, 45, posX, posY, nextInt);
+                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 6, posX, posY, nextInt);
+            }
+            return;
+        }
+
+        switch (kind)
+        {
+            case BattleEnemyKind.Golem:
+            case BattleEnemyKind.Banshee:
+                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.XpElite, 20, posX, posY, nextInt);
+                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 3, posX, posY, nextInt);
+                break;
+
+            case BattleEnemyKind.Orc:
+            case BattleEnemyKind.Splitter:
+                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.XpMedium, 7, posX, posY, nextInt);
+                if (nextInt(100) < 40)
+                    AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 1, posX, posY, nextInt);
+                break;
+
+            default:
+                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.XpSmall, 3, posX, posY, nextInt);
+                if (nextInt(100) < 20)
+                    AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 1, posX, posY, nextInt);
+                break;
+        }
+    }
+
+    /// <summary>
+    ///     Advances all physical XP/Gold drops on the 2D plaza: brief outward scatter burst followed
+    ///     by smooth magnetic pull into the central Sanctum (0,0), accumulating absorbed XP and Gold.
+    /// </summary>
+    public static void AdvanceDrops(
+        List<BattleDropItem> drops,
+        float deltaSeconds,
+        float magnetSpeedMultiplier,
+        bool vacuumAll,
+        out int absorbedXp,
+        out int absorbedGold)
+    {
+        ArgumentNullException.ThrowIfNull(drops);
+        absorbedXp = 0;
+        absorbedGold = 0;
+        if (drops.Count == 0)
+            return;
+
+        if (vacuumAll)
+        {
+            foreach (var d in drops)
+            {
+                if (d.Kind == BattleDropKind.Gold)
+                    absorbedGold += Math.Max(0, d.Value);
+                else
+                    absorbedXp += Math.Max(0, d.Value);
+            }
+            drops.Clear();
+            return;
+        }
+
+        if (deltaSeconds <= 0f)
+            return;
+
+        var magMult = MathF.Max(0.5f, magnetSpeedMultiplier);
+        const float scatterPhase = 0.28f;
+        const float absorbRadius = 0.90f;
+
+        for (var i = drops.Count - 1; i >= 0; i--)
+        {
+            var d = drops[i];
+            d.Age += deltaSeconds;
+            if (d.Age < scatterPhase && !d.Magnetized)
+            {
+                d.PosX = Math.Clamp(d.PosX + d.VelX * deltaSeconds, -ArenaHalfExtent, ArenaHalfExtent);
+                d.PosY = Math.Clamp(d.PosY + d.VelY * deltaSeconds, -ArenaHalfExtent, ArenaHalfExtent);
+                var damp = MathF.Max(0f, 1f - deltaSeconds * 4.5f);
+                d.VelX *= damp;
+                d.VelY *= damp;
+                continue;
+            }
+
+            d.Magnetized = true;
+            var dist = MathF.Sqrt(d.PosX * d.PosX + d.PosY * d.PosY);
+            var pullTime = MathF.Max(0f, d.Age - scatterPhase);
+            var pullSpeed = (4.8f + MathF.Min(10.5f, pullTime * 11.0f)) * magMult;
+            var step = pullSpeed * deltaSeconds;
+
+            if (dist <= absorbRadius || step >= dist)
+            {
+                if (d.Kind == BattleDropKind.Gold)
+                    absorbedGold += Math.Max(0, d.Value);
+                else
+                    absorbedXp += Math.Max(0, d.Value);
+                drops.RemoveAt(i);
+            }
+            else
+            {
+                var ratio = (dist - step) / dist;
+                d.PosX *= ratio;
+                d.PosY *= ratio;
+            }
+        }
+    }
+
+    public static string SerializeDrops(List<BattleDropItem> drops) =>
+        JsonSerializer.Serialize(drops, _jsonOptions);
+
+    public static List<BattleDropItem> DeserializeDrops(string? json) =>
+        string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<BattleDropItem>>(json, _jsonOptions) ?? []);
+
+    private static void AddOrCoalesceDrop(
+        List<BattleDropItem> drops,
+        ref int nextDropId,
+        BattleDropKind kind,
+        int value,
+        float posX,
+        float posY,
+        Func<int, int> nextInt)
+    {
+        if (drops.Count >= MaxConcurrentDrops)
+        {
+            for (var i = 0; i < drops.Count; i++)
+            {
+                if (drops[i].Kind == kind)
+                {
+                    drops[i].Value += value;
+                    return;
+                }
+            }
+        }
+
+        var angle = (nextInt(360) * MathF.PI) / 180f;
+        var speed = 1.4f + (nextInt(100) / 100f) * 1.4f;
+        drops.Add(new BattleDropItem
+        {
+            Id = nextDropId++,
+            Kind = kind,
+            Value = value,
+            PosX = Math.Clamp(posX, -ArenaHalfExtent, ArenaHalfExtent),
+            PosY = Math.Clamp(posY, -ArenaHalfExtent, ArenaHalfExtent),
+            VelX = MathF.Cos(angle) * speed,
+            VelY = MathF.Sin(angle) * speed,
+            Age = 0f,
+            Magnetized = false
+        });
+    }
 
     private static BattleEnemyKind SelectEnemyKind(int id, int stage, bool earlyDenseElites)
     {

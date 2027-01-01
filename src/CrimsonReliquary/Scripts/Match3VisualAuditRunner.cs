@@ -195,7 +195,7 @@ public partial class Match3VisualAuditRunner : Node
                 battle.SetData(Match3Keys.BattleGameOver, false);
                 battle.SetData(Match3Keys.BattleSanctumHp, 4);
                 battle.SetData(Match3Keys.BattleEnemiesJson, "[]");
-                battle.SetData(Match3Keys.AugmentsPendingChoicesKey, new StringIdList(["sharp_blade", "combo_frost_nova", "god_longinus"]));
+                battle.SetData(Match3Keys.AugmentsPendingChoicesKey, new StringIdList(["t_cb_2", "t_cs_2", "t_lg_5"]));
                 battle.SetData(Match3Keys.AugmentsSlotRerollsJson, AugmentCatalog.SerializeIntList([1, 1, 1]));
                 battle.SetData(Match3Keys.AugmentsRerollsLeft, 1);
                 _step = 7;

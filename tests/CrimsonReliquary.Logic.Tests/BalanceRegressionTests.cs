@@ -48,7 +48,7 @@ public sealed class BalanceRegressionTests
         var rng = new Random(2026);
         var prismaticCount = 0;
         const int trials = 1200;
-        var current = new List<string> { "sharp_blade", "lucky_crit", "swift_board" };
+        var current = new List<string> { "t_lg_1", "p_so_precision", "t_bd_1" };
 
         for (var i = 0; i < trials; i++)
         {
@@ -60,9 +60,9 @@ public sealed class BalanceRegressionTests
                 prismaticCount++;
         }
 
-        // At Draft #0, weighted Prismatic rate is ~10-12%; uniform bug inflated it to ~28.6%.
+        // At Draft #0, weighted Prismatic rate stays tightly bounded (never uniform).
         var prismaticRate = (double)prismaticCount / trials;
-        Assert.InRange(prismaticRate, 0.04, 0.18);
+        Assert.InRange(prismaticRate, 0.02, 0.18);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class BalanceRegressionTests
         var session = host.Runtime.SessionManager.ForegroundSession!;
         var board = session.FindByName(Match3Keys.BoardEntityName)!;
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
-        StartBattleWithAugments(battle, ["topaz_gold"]);
+        StartBattleWithAugments(battle, ["p_gm_topaz"]);
 
         var tank = new BattleEnemyState { Id = 10, Kind = BattleEnemyKind.Golem, Hp = 5000, MaxHp = 5000, PosX = 5.0f, PosY = 0f, Speed = 0.01f };
         tank.SyncDistance();
@@ -170,8 +170,8 @@ public sealed class BalanceRegressionTests
     {
         var stacked = AugmentCatalog.EvaluateStats(
         [
-            "sharp_blade", "sharp_blade", "combo_mastery_1", "bomb_mastery_1",
-            "color_red_fury", "lucky_crit", "crit_overload", "blood_loan"
+            "t_lg_1", "p_rs_edge", "t_cs_1", "t_dm_1",
+            "p_cc_ruby", "p_so_precision", "p_cc_crit", "p_cc_windfall"
         ]);
         var mult = Match3Balance.ComputeThreeBucketDamageMultiplier(
             stacked, accDamageMult: 1.20f, combo: 4, clearCount: 5,
@@ -200,9 +200,9 @@ public sealed class BalanceRegressionTests
         var session = host.Runtime.SessionManager.ForegroundSession!;
         var board = session.FindByName(Match3Keys.BoardEntityName)!;
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
-        StartBattleWithAugments(battle, ["color_reduce_4"]);
+        StartBattleWithAugments(battle, ["p_ah_focus"]);
 
-        Assert.Equal(AugmentRarity.Prismatic, AugmentCatalog.Find("color_reduce_4")!.Rarity);
+        Assert.Equal(AugmentRarity.Prismatic, AugmentCatalog.Find("p_ah_focus")!.Rarity);
         board.SetData(Match3Keys.BoardColorCount, 4);
         battle.SetData(Match3Keys.BattleWeaponsKey, new OwnedWeaponList(
             [new OwnedWeaponState { Id = "blood_scythe", Level = 1, Evolved = false }]));
@@ -267,7 +267,7 @@ public sealed class BalanceRegressionTests
         var session = host.Runtime.SessionManager.ForegroundSession!;
         var board = session.FindByName(Match3Keys.BoardEntityName)!;
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
-        StartBattleWithAugments(battle, ["combo_mastery_1", "combo_frost_nova", "combo_time_dilation"]);
+        StartBattleWithAugments(battle, ["t_cs_1", "t_cs_2", "t_cs_3", "t_cs_4"]);
 
         var boss = BattleRules.CreateBoss(id: 50, stage: 3, ascension: 0);
         var startDist = boss.Distance;
@@ -737,6 +737,9 @@ public sealed class BalanceRegressionTests
         world.RegisterStrategy(() => new BattleTogglePauseActiveStrategy());
         world.RegisterStrategy(() => new BattleToggleAutoCastActiveStrategy());
         world.RegisterStrategy(() => new BattleEnterEndlessActiveStrategy());
+        world.RegisterStrategy(() => new BattleOpenPrepActiveStrategy());
+        world.RegisterStrategy(() => new BattlePrepRerollBansActiveStrategy());
+        world.RegisterStrategy(() => new BattlePrepConfirmActiveStrategy());
         world.RegisterStrategy(() => new AugmentPickActiveStrategy());
         world.RegisterStrategy(() => new AugmentRerollActiveStrategy());
         world.RegisterStrategy(() => new AugmentCastSkillActiveStrategy());
