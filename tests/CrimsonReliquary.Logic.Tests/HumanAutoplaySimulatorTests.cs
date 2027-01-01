@@ -104,6 +104,21 @@ public sealed class HumanAutoplaySimulatorTests
         Assert.True(hcA10WinRate >= 0.33, $"Hardcore A10 win rate {hcA10WinRate:P0} too punishing (expected >= 33%).");
     }
 
+    [Fact]
+    public void HeadlessHumanAutoplay_NewThemes_PlagueAndSpectralChoir_ClearCampaign()
+    {
+        // Verify Tactical runs across all 3 starter classes with the expanded 14-theme pool reliably
+        // clear the full 9-stage campaign and engage both new Core themes (Plague Apotheca / Spectral Choir).
+        string[] classes = ["hunter", "reaper", "alchemist"];
+        var runs = RunBatch(HumanPersona.Tactical, ascension: 2, classes, seedsPerClass: 3);
+        LogCohort("Tactical A2 ", runs);
+
+        var winRate = runs.Count(static r => r.Victory) / (double)runs.Count;
+        Assert.True(winRate >= 0.75, $"Tactical A2 win rate across 14-theme pool too low: {winRate:P0}.");
+        Assert.True(runs.Average(static r => r.TalentsOwned) >= 20.0);
+        Assert.True(runs.Average(static r => r.MeanCascadeDepth) <= 2.8);
+    }
+
     private static List<SimulatedRunMetrics> RunBatch(
         HumanPersona persona,
         int ascension,

@@ -496,10 +496,16 @@ public partial class Match3EffectsController : Node
 
         if (_studyRig is not null)
         {
+            // Disable shadow casting on background study chamber props (window sill candles, telescope, bookshelves, curtains)
+            // on WebGL2 so zero stray floating shadow blobs ever appear over the overhead tabletop or shroud corner!
+            DisableShadowCastingRecursive(_studyRig.Root);
             foreach (var sconce in _studyRig.SconceLights)
             {
                 if (GodotObject.IsInstanceValid(sconce))
+                {
                     sconce.ShadowEnabled = false;
+                    sconce.OmniRange = MathF.Max(sconce.OmniRange, 18.0f);
+                }
             }
             if (GodotObject.IsInstanceValid(_studyRig.WindowMoonSpotLight))
                 _studyRig.WindowMoonSpotLight.ShadowEnabled = false;
@@ -533,6 +539,14 @@ public partial class Match3EffectsController : Node
             env.GlowBloom = 0.12f;
             env.GlowHdrThreshold = 1.05f;
         }
+    }
+
+    private static void DisableShadowCastingRecursive(Node node)
+    {
+        if (node is GeometryInstance3D geo)
+            geo.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        foreach (var child in node.GetChildren())
+            DisableShadowCastingRecursive(child);
     }
 
     private void UpdateMenuTransitionAndShroud(Node3D stage, bool started, float dt)
@@ -743,9 +757,9 @@ public partial class Match3EffectsController : Node
             else
             {
                 // WebGL2 Filmic ambient lift replaces missing SSIL/ReflectionProbe bounce without washing out contrast!
-                env.AmbientLightColor = new Color(0.28f, 0.30f, 0.40f).Lerp(new Color(0.40f, 0.16f, 0.18f), _eclipseBlend);
-                var openShopAmbient = Mathf.Lerp(0.50f, 0.44f, GameBoxOpenAmount);
-                env.AmbientLightEnergy = Mathf.Lerp(openShopAmbient, 0.60f, MenuPoseAmount);
+                env.AmbientLightColor = new Color(0.30f, 0.32f, 0.42f).Lerp(new Color(0.42f, 0.17f, 0.19f), _eclipseBlend);
+                var openShopAmbient = Mathf.Lerp(0.52f, 0.46f, GameBoxOpenAmount);
+                env.AmbientLightEnergy = Mathf.Lerp(openShopAmbient, 0.68f, MenuPoseAmount);
             }
 
             if (env.Sky?.SkyMaterial is ProceduralSkyMaterial skyMat)
@@ -864,7 +878,8 @@ public partial class Match3EffectsController : Node
                 var baseE = isSill ? Mathf.Lerp(2.15f, 2.55f, _eclipseBlend) : Mathf.Lerp(7.8f, 9.6f, _eclipseBlend);
                 // On WebGL2, cull distant study wall sconces during overhead gameplay/shop to stay well under the 8-omni light cap!
                 var poseFactor = _isCompatRenderer ? Mathf.Clamp(MenuPoseAmount * 1.25f, 0f, 1f) : (0.12f + 0.88f * MenuPoseAmount);
-                SetLightEnergy(l, (baseE * f) * poseFactor * compatScale);
+                var sconceCompat = _isCompatRenderer ? 0.78f : 1.0f;
+                SetLightEnergy(l, (baseE * f) * poseFactor * sconceCompat);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.SconceFlameCoreMaterial))

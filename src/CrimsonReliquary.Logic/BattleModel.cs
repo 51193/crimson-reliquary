@@ -267,10 +267,10 @@ public static class BattleRules
         var profile = Match3Balance.GetProfile(ascension);
         var baseHp = tier switch
         {
-            1 => 750,
-            2 => 2200,
-            3 => 5200,
-            _ => 5200 + (tier - 3) * 2600
+            1 => 860,
+            2 => 2550,
+            3 => 6000,
+            _ => 6000 + (tier - 3) * 2900
         };
         var encoreScale = isEncore ? 0.62f : 1.0f;
         var maxHp = Math.Max(500, (int)MathF.Round(baseHp * profile.BossHpMultiplier * encoreScale));
