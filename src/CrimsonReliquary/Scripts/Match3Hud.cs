@@ -206,15 +206,19 @@ public partial class Match3Hud : CanvasLayer
         BuildMercSynergyBar(_inGameGroup);
         BuildTargetingBanner(_inGameGroup);
         BuildOnboardingBanner(_inGameGroup);
+        BuildBossRitualBanner(_inGameGroup);
+        BuildToastAndComboCallout(_inGameGroup);
         BuildShopOverlay(_hudRoot);
         BuildPrepOverlay(_hudRoot);
         BuildDraftOverlay(_hudRoot);
+        BuildCodexOverlay(_hudRoot);
         BuildGameOverOverlay(_hudRoot);
         BuildVictoryOverlay(_hudRoot);
         BuildPauseOverlay(_hudRoot);
 
         ApplyLocalizedStaticLabels();
 
+        Match3InputController.BuildCodexToggleRequested += OnToggleBuildCodex;
         _entry.Context.Persistence.Save.SaveCompleted += OnPersistenceChanged;
         _entry.Context.Persistence.Save.LoadCompleted += OnPersistenceChanged;
         _entry.Runtime.SessionManager.ForegroundSessionChanged += OnForegroundSessionChanged;
@@ -271,14 +275,15 @@ public partial class Match3Hud : CanvasLayer
         var panel = new PanelContainer
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
-            GrowHorizontal = Control.GrowDirection.End
+            GrowHorizontal = Control.GrowDirection.End,
+            GrowVertical = Control.GrowDirection.End
         };
         panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
         panel.OffsetLeft = 18;
         panel.OffsetTop = 10;
         panel.OffsetRight = 18;
-        panel.OffsetBottom = 50;
-        panel.CustomMinimumSize = new Vector2(0, 40);
+        panel.OffsetBottom = 68;
+        panel.CustomMinimumSize = new Vector2(0, 58);
         panel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
             new Color(0.055f, 0.048f, 0.080f, 0.90f),
             GothicUiTheme.BurnishedGold,
