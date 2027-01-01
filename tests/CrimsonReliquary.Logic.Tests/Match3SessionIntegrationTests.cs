@@ -357,7 +357,7 @@ public sealed class Match3SessionIntegrationTests
     }
 
     [Fact]
-    public void ShopBuy_SanctumElixirAtFullHpReinforcesMaxHp()
+    public void ShopBuy_SanctumElixirOnlyHealsWhenInjuredAndRejectsFullHp()
     {
         using var host = CreateMatch3Host(includeBattle: true);
         var battle = host.Runtime.SessionManager.ForegroundSession!.FindByName(Match3Keys.BattleEntityName)!;
@@ -370,11 +370,19 @@ public sealed class Match3SessionIntegrationTests
             new ShopOfferState { SlotIndex = 9, Kind = ShopOfferKind.SanctumHeal, ItemId = "sanctum_elixir", Cost = 12 }
         ]));
 
+        // Full HP must reject heal purchase (never increases Max HP!)
+        var fullRes = battle.InvokeStrategy(Match3Keys.ShopBuyActive, JsonSerializer.Serialize(new ShopBuyRequest(0)));
+        Assert.Contains("sanctum_full", fullRes?.ToString() ?? string.Empty);
+        Assert.Equal(50, battle.GetData<int>(Match3Keys.BattleGold));
+        Assert.Equal(5, battle.GetData<int>(Match3Keys.BattleSanctumMaxHp));
+
+        // When injured (3/5), buying restores +1 HP without changing Max HP
+        battle.SetData(Match3Keys.BattleSanctumHp, 3);
         var res = battle.InvokeStrategy(Match3Keys.ShopBuyActive, JsonSerializer.Serialize(new ShopBuyRequest(0)));
         Assert.Equal("\"ok\"", res?.ToString());
         Assert.Equal(38, battle.GetData<int>(Match3Keys.BattleGold));
-        Assert.Equal(6, battle.GetData<int>(Match3Keys.BattleSanctumHp));
-        Assert.Equal(6, battle.GetData<int>(Match3Keys.BattleSanctumMaxHp));
+        Assert.Equal(4, battle.GetData<int>(Match3Keys.BattleSanctumHp));
+        Assert.Equal(5, battle.GetData<int>(Match3Keys.BattleSanctumMaxHp));
     }
 
     [Fact]

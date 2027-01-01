@@ -1589,9 +1589,11 @@ public static class TalentCatalog
     }
 
     /// <summary>
-    ///     Rolls the pure Named Talent Page Black Market Shop across the 4×3 (12-bay) reliquary shelf:
-    ///     8 Named Talent Page bays (or 10 with Gilded Ledger III) prioritizing next-step progression
-    ///     nodes from active themes + 1 Talent Draft Scroll + 1 Sanctum Repair Elixir.
+    ///     Rolls the Black Market Shop across the symmetrical 3×4 (12-bay) reliquary cabinet:
+    ///     all items are mixed together with ZERO category separation — pure uniform random selection
+    ///     of eligible active-theme talents with randomized stock count (6–9 base, +2 with Gilded Ledger III),
+    ///     optional Talent Contract Scroll, and 1–2 heal-only Sanctum Elixirs strictly when injured
+    ///     (zero elixirs when Sanctum is at full HP).
     /// </summary>
     public static ImmutableArray<ShopOfferState> RollShopTalentOffers(
         IReadOnlyList<ShopOfferState> previousOffers,
@@ -1615,15 +1617,18 @@ public static class TalentCatalog
         var grid = new ShopOfferState?[ArsenalCatalog.ShopShelfTotalSlots];
         var ownedSet = new HashSet<string>(ownedIds, StringComparer.Ordinal);
         var usedTalentIds = new HashSet<string>(StringComparer.Ordinal);
-        var usedSupply = new HashSet<string>(StringComparer.Ordinal);
+        var hasLockedScroll = false;
+        var lockedHealCount = 0;
 
-        // Preserve locked unpurchased bays in their exact physical shelf slot (unless player already acquired that talent!).
+        // Preserve locked unpurchased bays in their exact physical cubby (drop talents already acquired, or heal potions if Sanctum is now full HP).
         for (var i = 0; i < previousOffers.Count; i++)
         {
             var prev = previousOffers[i];
             if (!prev.Locked || prev.Purchased)
                 continue;
             if (prev.Kind == ShopOfferKind.TalentPage && ownedSet.Contains(prev.ItemId))
+                continue;
+            if (prev.Kind == ShopOfferKind.SanctumHeal && sanctumHp >= maxSanctumHp)
                 continue;
 
             var slotIdx = prev.SlotIndex is >= 0 and < ArsenalCatalog.ShopShelfTotalSlots ? prev.SlotIndex : -1;
@@ -1633,119 +1638,85 @@ public static class TalentCatalog
             grid[slotIdx] = prev with { Purchased = false, Locked = true, WaxSealed = false };
             if (prev.Kind == ShopOfferKind.TalentPage)
                 usedTalentIds.Add(prev.ItemId);
-            else
-                usedSupply.Add(prev.ItemId);
+            else if (prev.Kind == ShopOfferKind.AugmentScroll)
+                hasLockedScroll = true;
+            else if (prev.Kind == ShopOfferKind.SanctumHeal)
+                lockedHealCount++;
         }
 
-        // Row 3 cols 1 & 2 (bays 10, 11) hold Supply (Talent Draft Scroll + Sanctum Elixir).
-        // Bays 0..8 (+ bay 9 when expanded to 10) hold Named Talent Pages!
-        var targetTalentBays = Math.Clamp(DefaultShopTalentBays + extraTalentBays, DefaultShopTalentBays, ExpandedShopTalentBays);
-        int[] talentBayOrder = targetTalentBays >= ExpandedShopTalentBays
-            ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
-            : [0, 1, 2, 3, 4, 5, 6, 7];
-
-        var activeSlotsFull = activeSkills.Count >= AugmentCatalog.MaxActiveSkillSlots;
-        var eligible = CollectEligibleNodes(ownedSet, activeSlotsFull, usedTalentIds, minRarity: null, bans);
-
-        var progressionPool = new List<(TalentNodeDefinition Def, int Weight)>();
-        var standalonePool = new List<(TalentNodeDefinition Def, int Weight)>();
-        foreach (var node in eligible)
+        // Collect all unlocked shelf cubbies and shuffle them uniformly so items scatter naturally across the 3×4 cabinet!
+        var openBays = new List<int>(ArsenalCatalog.ShopShelfTotalSlots);
+        for (var bay = 0; bay < ArsenalCatalog.ShopShelfTotalSlots; bay++)
         {
-            var weight = ComputeShopWeight(node, ownedSet);
-            if (node.IsStandalone)
-                standalonePool.Add((node, weight));
-            else
-                progressionPool.Add((node, weight));
+            if (grid[bay] is null)
+                openBays.Add(bay);
         }
+        ShuffleUniform(openBays, nextInt);
 
-        var openTalentBays = new List<int>(talentBayOrder.Length);
-        var lockedTalentCount = 0;
-        foreach (var bay in talentBayOrder)
+        var pendingItems = new List<ShopOfferState>(openBays.Count);
+
+        // 1. Heal-only Sanctum Elixirs: NEVER spawn at full HP; when injured, mix in 1..2 healing potions!
+        var missingHp = Math.Max(0, maxSanctumHp - sanctumHp);
+        if (missingHp > 0)
         {
-            if (grid[bay] is not null)
-                lockedTalentCount++;
-            else
-                openTalentBays.Add(bay);
+            var desiredHeals = missingHp == 1 ? 1 : (1 + nextInt(2));
+            var toAddHeals = Math.Max(0, Math.Min(desiredHeals, missingHp) - lockedHealCount);
+            var elixirCost = Math.Max(6, (int)MathF.Round(12f * priceMultiplier));
+            for (var h = 0; h < toAddHeals; h++)
+            {
+                pendingItems.Add(new ShopOfferState
+                {
+                    Kind = ShopOfferKind.SanctumHeal,
+                    ItemId = "sanctum_elixir",
+                    Cost = elixirCost,
+                    Purchased = false,
+                    Locked = false
+                });
+            }
         }
 
-        // Guarantee at least 4 tiered progression next-step nodes when available so players can reliably complete Lv.5 lines!
-        var desiredProgression = Math.Min(openTalentBays.Count, Math.Max(0, 5 - lockedTalentCount / 2));
-        var placedProgression = 0;
-
-        foreach (var bay in openTalentBays)
-        {
-            TalentNodeDefinition? picked = null;
-            if (placedProgression < desiredProgression && progressionPool.Count > 0)
-            {
-                var idx = PickWeightedIndex(progressionPool, nextInt);
-                picked = progressionPool[idx].Def;
-                progressionPool.RemoveAt(idx);
-                placedProgression++;
-            }
-            else if (progressionPool.Count > 0 && standalonePool.Count > 0)
-            {
-                var pickProg = nextInt(100) < 58;
-                var list = pickProg ? progressionPool : standalonePool;
-                var idx = PickWeightedIndex(list, nextInt);
-                picked = list[idx].Def;
-                list.RemoveAt(idx);
-            }
-            else if (progressionPool.Count > 0)
-            {
-                var idx = PickWeightedIndex(progressionPool, nextInt);
-                picked = progressionPool[idx].Def;
-                progressionPool.RemoveAt(idx);
-            }
-            else if (standalonePool.Count > 0)
-            {
-                var idx = PickWeightedIndex(standalonePool, nextInt);
-                picked = standalonePool[idx].Def;
-                standalonePool.RemoveAt(idx);
-            }
-
-            if (picked is null)
-                break;
-
-            usedTalentIds.Add(picked.Id);
-            grid[bay] = new ShopOfferState
-            {
-                SlotIndex = bay,
-                Kind = ShopOfferKind.TalentPage,
-                ItemId = picked.Id,
-                Cost = ComputeTalentPageCost(picked, priceMultiplier),
-                Purchased = false,
-                Locked = false
-            };
-        }
-
-        // Bay 10: Talent Draft Scroll (max 1 per stage)
-        if (grid[10] is null && !stageScrollBought && !usedSupply.Contains("hextech_scroll"))
+        // 2. Optional Talent Draft Scroll (60% chance when not yet bought this stage)
+        if (!stageScrollBought && !hasLockedScroll && nextInt(100) < 60)
         {
             var scrollCost = Math.Max(8, (int)MathF.Round(Match3Balance.ComputeScrollBaseCost(scrollsBought) * priceMultiplier));
-            grid[10] = new ShopOfferState
+            pendingItems.Add(new ShopOfferState
             {
-                SlotIndex = 10,
                 Kind = ShopOfferKind.AugmentScroll,
                 ItemId = "hextech_scroll",
                 Cost = scrollCost,
                 Purchased = false,
                 Locked = false
-            };
+            });
         }
 
-        // Bay 11: Sanctum Repair Elixir
-        if (grid[11] is null && !usedSupply.Contains("sanctum_elixir"))
+        // 3. Pure uniform random eligible active-theme talents with randomized stock count (6..9 base, +2 with Gilded Ledger III)!
+        var activeSlotsFull = activeSkills.Count >= AugmentCatalog.MaxActiveSkillSlots;
+        var eligible = CollectEligibleNodes(ownedSet, activeSlotsFull, usedTalentIds, minRarity: null, bans);
+        ShuffleUniform(eligible, nextInt);
+
+        var randomTalentCount = 6 + nextInt(4) + Math.Max(0, extraTalentBays);
+        var maxTalentRoom = Math.Max(0, openBays.Count - pendingItems.Count);
+        var takeTalents = Math.Min(eligible.Count, Math.Min(randomTalentCount, maxTalentRoom));
+        for (var t = 0; t < takeTalents; t++)
         {
-            var elixirBase = sanctumHp < maxSanctumHp ? 12 : 16;
-            grid[11] = new ShopOfferState
+            var picked = eligible[t];
+            pendingItems.Add(new ShopOfferState
             {
-                SlotIndex = 11,
-                Kind = ShopOfferKind.SanctumHeal,
-                ItemId = "sanctum_elixir",
-                Cost = Math.Max(6, (int)MathF.Round(elixirBase * priceMultiplier)),
+                Kind = ShopOfferKind.TalentPage,
+                ItemId = picked.Id,
+                Cost = ComputeTalentPageCost(picked, priceMultiplier),
                 Purchased = false,
                 Locked = false
-            };
+            });
+        }
+
+        // Mix all pending items (Talents + Scroll + Healing Potions) uniformly into the shuffled physical cubbies!
+        ShuffleUniform(pendingItems, nextInt);
+        var placeCount = Math.Min(pendingItems.Count, openBays.Count);
+        for (var i = 0; i < placeCount; i++)
+        {
+            var bay = openBays[i];
+            grid[bay] = pendingItems[i] with { SlotIndex = bay };
         }
 
         var result = new List<ShopOfferState>(ArsenalCatalog.ShopShelfTotalSlots);
@@ -1772,6 +1743,15 @@ public static class TalentCatalog
         }
 
         return [.. result];
+    }
+
+    private static void ShuffleUniform<T>(List<T> items, Func<int, int> nextInt)
+    {
+        for (var i = items.Count - 1; i > 0; i--)
+        {
+            var j = nextInt(i + 1);
+            (items[i], items[j]) = (items[j], items[i]);
+        }
     }
 
     /// <summary>Computes the Gold price for a Named Talent Page in the Black Market Shop.</summary>
@@ -1833,19 +1813,6 @@ public static class TalentCatalog
         else if (!node.IsStandalone && node.Tier == 1)
             baseWeight = (int)(baseWeight * 1.25f);
 
-        return Math.Max(1, baseWeight);
-    }
-
-    private static int ComputeShopWeight(TalentNodeDefinition node, HashSet<string> ownedSet)
-    {
-        var baseWeight = node.Rarity switch
-        {
-            AugmentRarity.Silver => 42,
-            AugmentRarity.Gold => 44,
-            _ => 38
-        };
-        if (!node.IsStandalone && node.PrerequisiteId is not null && ownedSet.Contains(node.PrerequisiteId))
-            baseWeight = (int)(baseWeight * 2.5f);
         return Math.Max(1, baseWeight);
     }
 

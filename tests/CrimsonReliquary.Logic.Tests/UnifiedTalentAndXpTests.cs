@@ -81,12 +81,18 @@ public sealed class UnifiedTalentAndXpTests
 
                 var shop = TalentCatalog.RollShopTalentOffers([], [cls.StarterTalentId], [], bans, 5, 5, 1f, max => rng.Next(max));
                 var talentPages = shop.Where(static o => o.Kind == ShopOfferKind.TalentPage).ToList();
-                Assert.Equal(TalentCatalog.DefaultShopTalentBays, talentPages.Count);
+                Assert.InRange(talentPages.Count, 6, 9);
+                Assert.DoesNotContain(shop, static o => o.Kind == ShopOfferKind.SanctumHeal);
                 foreach (var offer in talentPages)
                 {
                     var node = TalentCatalog.FindNode(offer.ItemId)!;
                     Assert.True(bans.IsThemeActive(node.ThemeId), $"Banned theme '{node.ThemeId}' leaked into shop via '{offer.ItemId}'.");
                 }
+
+                // When Sanctum is injured (3/5), 1-2 heal-only potions must spawn mixed into the shelf!
+                var injuredShop = TalentCatalog.RollShopTalentOffers([], [cls.StarterTalentId], [], bans, 3, 5, 1f, max => rng.Next(max));
+                var healCount = injuredShop.Count(static o => o.Kind == ShopOfferKind.SanctumHeal);
+                Assert.InRange(healCount, 1, 2);
             }
         }
     }
