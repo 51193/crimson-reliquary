@@ -360,22 +360,28 @@ public static class Match3Loc
     private static Font? _bundledUiFont;
     private static Font? _displaySerifFont;
 
-    /// <summary>Gets the bundled bilingual CJK + Latin UI font (consistent across Desktop and WebAssembly).</summary>
+    /// <summary>Gets the bundled bilingual Latin + CJK UI sans font (consistent across Desktop and WebAssembly).</summary>
     public static Font GetUiFont()
     {
         if (_bundledUiFont is not null && GodotObject.IsInstanceValid(_bundledUiFont))
             return _bundledUiFont;
 
-        var loaded = ResourceLoader.Exists("res://Assets/Fonts/UiSansCJK.ttf")
+        var cjkFallback = ResourceLoader.Exists("res://Assets/Fonts/UiSansCJK.ttf")
             ? ResourceLoader.Load<FontFile>("res://Assets/Fonts/UiSansCJK.ttf")
             : null;
-        if (loaded is not null)
+        var latinSans = ResourceLoader.Exists("res://Assets/Fonts/UiSansLatin.ttf")
+            ? ResourceLoader.Load<FontFile>("res://Assets/Fonts/UiSansLatin.ttf")
+            : null;
+
+        if (latinSans is not null)
         {
-            _bundledUiFont = loaded;
+            if (cjkFallback is not null && !ReferenceEquals(cjkFallback, latinSans))
+                latinSans.Fallbacks = [cjkFallback];
+            _bundledUiFont = latinSans;
             return _bundledUiFont;
         }
 
-        _bundledUiFont = ThemeDB.FallbackFont;
+        _bundledUiFont = cjkFallback ?? ThemeDB.FallbackFont;
         return _bundledUiFont;
     }
 
@@ -386,13 +392,21 @@ public static class Match3Loc
             return _displaySerifFont;
 
         var uiFallback = GetUiFont();
+        var cjkFallback = ResourceLoader.Exists("res://Assets/Fonts/UiSansCJK.ttf")
+            ? ResourceLoader.Load<FontFile>("res://Assets/Fonts/UiSansCJK.ttf")
+            : null;
         var serif = ResourceLoader.Exists("res://Assets/Fonts/GothicDisplaySerif.ttf")
             ? ResourceLoader.Load<FontFile>("res://Assets/Fonts/GothicDisplaySerif.ttf")
             : null;
         if (serif is not null)
         {
-            if (uiFallback is not null && !ReferenceEquals(uiFallback, serif))
-                serif.Fallbacks = [uiFallback];
+            var fallbacks = new Godot.Collections.Array<Font>();
+            if (cjkFallback is not null && !ReferenceEquals(cjkFallback, serif))
+                fallbacks.Add(cjkFallback);
+            if (uiFallback is not null && !ReferenceEquals(uiFallback, serif) && !ReferenceEquals(uiFallback, cjkFallback))
+                fallbacks.Add(uiFallback);
+            if (fallbacks.Count > 0)
+                serif.Fallbacks = fallbacks;
             _displaySerifFont = serif;
             return _displaySerifFont;
         }

@@ -982,10 +982,11 @@ public partial class ShopBox3DRenderer : Node
                 ? new Color(0.45f, 0.44f, 0.48f)
                 : (isPair ? GothicUiTheme.BrightGold : GothicUiTheme.ParchmentIvory);
             var cleanDesc = Match3Loc.FormatForPlatform(desc);
-            slot.DescLabel.FontSize = cleanDesc.Length > 68 ? 22 : (cleanDesc.Length > 48 ? 26 : 30);
+            slot.DescLabel.FontSize = cleanDesc.Length > 68 ? 21 : (cleanDesc.Length > 48 ? 24 : 28);
             slot.DescLabel.Text = cleanDesc;
-            slot.TitleLabel.FontSize = slot.TitleLabel.Text.Length > 24 ? 28 : 34;
-            slot.DescLabel.Width = (slot.Size.X - 1.56f) / 0.0080f;
+            slot.TitleLabel.FontSize = slot.TitleLabel.Text.Length > 20 ? 22 : (slot.TitleLabel.Text.Length > 15 ? 26 : 30);
+            slot.TitleLabel.Width = (slot.Size.X - 2.65f) / 0.0080f;
+            slot.DescLabel.Width = (slot.Size.X - 1.62f) / 0.0080f;
             slot.DescLabel.Modulate = offer.Purchased ? new Color(0.36f, 0.35f, 0.40f) : new Color(0.97f, 0.94f, 0.86f);
 
             var effectiveCost = offer.Cost + (offer.WaxSealed ? Match3Balance.WaxSealBreakFee : 0);
@@ -1212,7 +1213,7 @@ public partial class ShopBox3DRenderer : Node
                     AugmentRarity.Gold => new Color(0.96f, 0.78f, 0.34f),
                     _ => tTheme is not null ? Color.FromHtml(tTheme.AccentHex) : new Color(0.68f, 0.80f, 0.94f)
                 };
-                return ($"{tName} [{tBadge}]", tDesc, tBorder, !tNode.IsStandalone && tNode.Tier >= 2);
+                return (tName, $"[{tBadge}] {tDesc}", tBorder, !tNode.IsStandalone && tNode.Tier >= 2);
 
             case ShopOfferKind.AugmentScroll:
                 return (Match3Loc.Tr(lang, "shop.scroll.name"), Match3Loc.Tr(lang, "shop.scroll.desc"), new Color(0.82f, 0.50f, 1.0f), false);

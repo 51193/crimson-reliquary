@@ -227,20 +227,20 @@ public static class GothicUiTheme
     public static void ApplyCrimsonPrimaryButton(Button btn)
     {
         ArgumentNullException.ThrowIfNull(btn);
+        btn.AddThemeFontOverride("font", Match3Loc.GetDisplaySerifFont());
         btn.AddThemeFontSizeOverride("font_size", 16);
-        btn.AddThemeStyleboxOverride("normal", CreateTexturedButtonStyle(
-            "ui_btn_crimson.png", new Color(0.82f, 0.76f, 0.78f), new Color(0.28f, 0.055f, 0.095f, 0.98f), BrightGold));
-        btn.AddThemeStyleboxOverride("hover", CreateTexturedButtonStyle(
-            "ui_btn_crimson.png", new Color(1.08f, 1.00f, 0.98f), new Color(0.42f, 0.085f, 0.140f, 1.0f), BrightGold));
-        btn.AddThemeStyleboxOverride("pressed", CreateTexturedButtonStyle(
-            "ui_btn_crimson.png", new Color(0.76f, 0.70f, 0.70f), new Color(0.20f, 0.040f, 0.070f, 1.0f), BrightGold));
-        btn.AddThemeStyleboxOverride("disabled", CreateTexturedButtonStyle(
-            "ui_btn_ghost.png", new Color(0.58f, 0.50f, 0.52f, 0.70f), new Color(0.14f, 0.08f, 0.10f, 0.72f), new Color(0.32f, 0.25f, 0.22f)));
-        btn.AddThemeColorOverride("font_color", new Color(1.0f, 0.96f, 0.82f));
+        btn.AddThemeStyleboxOverride("normal", CreateSculptedButtonBox(new Color(0.32f, 0.065f, 0.105f, 0.98f), BrightGold));
+        btn.AddThemeStyleboxOverride("hover", CreateSculptedButtonBox(new Color(0.46f, 0.095f, 0.150f, 1.0f), BrightGold));
+        btn.AddThemeStyleboxOverride("pressed", CreateSculptedButtonBox(new Color(0.22f, 0.042f, 0.075f, 1.0f), BrightGold));
+        btn.AddThemeStyleboxOverride("focus", CreateSculptedButtonBox(new Color(0.36f, 0.075f, 0.120f, 0.99f), BrightGold));
+        btn.AddThemeStyleboxOverride("disabled", CreateSculptedButtonBox(new Color(0.14f, 0.08f, 0.10f, 0.76f), new Color(0.32f, 0.25f, 0.22f)));
+        btn.AddThemeColorOverride("font_color", new Color(1.0f, 0.96f, 0.84f));
         btn.AddThemeColorOverride("font_hover_color", Colors.White);
-        btn.AddThemeColorOverride("font_focus_color", new Color(1.0f, 0.96f, 0.82f));
+        btn.AddThemeColorOverride("font_focus_color", new Color(1.0f, 0.96f, 0.84f));
+        btn.AddThemeColorOverride("font_pressed_color", Colors.White);
+        btn.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
         btn.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.01f, 0.02f, 0.95f));
-        btn.AddThemeConstantOverride("outline_size", 2);
+        btn.AddThemeConstantOverride("outline_size", OS.HasFeature("web") ? 0 : 2);
     }
 
     /// <summary>Applies Gothic grimoire slot styling for an active skill button (ready, aiming, or cooldown).</summary>
@@ -279,7 +279,7 @@ public static class GothicUiTheme
         label.AddThemeFontSizeOverride("font_size", fontSize);
         label.AddThemeColorOverride("font_color", color ?? BrightGold);
         label.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.02f, 0.05f, 0.95f));
-        label.AddThemeConstantOverride("outline_size", 5);
+        label.AddThemeConstantOverride("outline_size", OS.HasFeature("web") ? 1 : 5);
     }
 
     /// <summary>Creates a sculpted double-bevel forged-metal Gothic button box with top specular highlight and grounded shadow.</summary>
