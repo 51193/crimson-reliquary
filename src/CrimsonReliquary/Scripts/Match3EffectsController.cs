@@ -528,16 +528,16 @@ public partial class Match3EffectsController : Node
         if (_worldEnvironment?.Environment is { } env)
         {
             env.TonemapMode = Godot.Environment.ToneMapper.Filmic;
-            env.TonemapExposure = 1.12f;
-            env.TonemapWhite = 5.5f;
+            env.TonemapExposure = 1.04f;
+            env.TonemapWhite = 5.2f;
             env.SsaoEnabled = false;
             env.SsilEnabled = false;
             env.VolumetricFogEnabled = false;
-            env.AmbientLightSkyContribution = 0.44f;
+            env.AmbientLightSkyContribution = 0.34f;
             env.GlowEnabled = true;
-            env.GlowIntensity = 0.42f;
-            env.GlowBloom = 0.12f;
-            env.GlowHdrThreshold = 1.05f;
+            env.GlowIntensity = 0.48f;
+            env.GlowBloom = 0.14f;
+            env.GlowHdrThreshold = 1.02f;
         }
     }
 
@@ -730,7 +730,7 @@ public partial class Match3EffectsController : Node
             _keyLight.LightColor = silverMoon.Lerp(bloodTarget, _eclipseBlend);
             var midArcGlareDip = 4f * MenuPoseAmount * (1f - MenuPoseAmount);
             var keyBase = _isCompatRenderer
-                ? Mathf.Lerp(1.56f, 1.72f, MenuPoseAmount)
+                ? Mathf.Lerp(1.88f, 1.76f, MenuPoseAmount)
                 : Mathf.Lerp(1.88f, 2.05f, MenuPoseAmount);
             _keyLight.LightEnergy = keyBase - 0.14f * midArcGlareDip;
             _keyLight.LightVolumetricFogEnergy = _isCompatRenderer
@@ -756,15 +756,16 @@ public partial class Match3EffectsController : Node
             }
             else
             {
-                // WebGL2 Filmic ambient lift replaces missing SSIL/ReflectionProbe bounce without washing out contrast!
-                env.AmbientLightColor = new Color(0.30f, 0.32f, 0.42f).Lerp(new Color(0.42f, 0.17f, 0.19f), _eclipseBlend);
-                var openShopAmbient = Mathf.Lerp(0.52f, 0.46f, GameBoxOpenAmount);
-                env.AmbientLightEnergy = Mathf.Lerp(openShopAmbient, 0.68f, MenuPoseAmount);
+                // Moody Gothic chiaroscuro on WebGL2: keep Gameplay ambient deep (0.24) so gems, walnut wood & torches
+                // gleam with rich dark-crystal contrast (never flat clay!), while keeping Menu study shelves warmly readable!
+                env.AmbientLightColor = new Color(0.22f, 0.25f, 0.35f).Lerp(new Color(0.36f, 0.12f, 0.14f), _eclipseBlend);
+                var openShopAmbient = Mathf.Lerp(0.24f, 0.34f, GameBoxOpenAmount);
+                env.AmbientLightEnergy = Mathf.Lerp(openShopAmbient, 0.46f, MenuPoseAmount);
             }
 
             if (env.Sky?.SkyMaterial is ProceduralSkyMaterial skyMat)
             {
-                var skyLift = _isCompatRenderer ? 0.055f : 0f;
+                var skyLift = _isCompatRenderer ? Mathf.Lerp(0.020f, 0.045f, MenuPoseAmount) : 0f;
                 skyMat.SkyTopColor = new Color(0.07f + skyLift, 0.09f + skyLift, 0.16f + skyLift)
                     .Lerp(new Color(0.14f + skyLift, 0.025f + skyLift * 0.45f, 0.035f + skyLift * 0.5f), _eclipseBlend);
                 skyMat.SkyHorizonColor = new Color(0.14f + skyLift, 0.16f + skyLift, 0.24f + skyLift)
@@ -878,7 +879,7 @@ public partial class Match3EffectsController : Node
                 var baseE = isSill ? Mathf.Lerp(2.15f, 2.55f, _eclipseBlend) : Mathf.Lerp(7.8f, 9.6f, _eclipseBlend);
                 // On WebGL2, cull distant study wall sconces during overhead gameplay/shop to stay well under the 8-omni light cap!
                 var poseFactor = _isCompatRenderer ? Mathf.Clamp(MenuPoseAmount * 1.25f, 0f, 1f) : (0.12f + 0.88f * MenuPoseAmount);
-                var sconceCompat = _isCompatRenderer ? 0.78f : 1.0f;
+                var sconceCompat = _isCompatRenderer ? 0.90f : 1.0f;
                 SetLightEnergy(l, (baseE * f) * poseFactor * sconceCompat);
             }
 
