@@ -18,7 +18,6 @@ public static class GothicStudySceneBuilder
     public sealed record StudyChamberRig(
         Node3D Root,
         ShaderMaterial WindowVistaShader,
-        StandardMaterial3D WindowHaloMaterial,
         List<MeshInstance3D> WindowCurtains,
         List<MeshInstance3D> WindowShadowCasters,
         ShaderMaterial CurtainShader,
@@ -232,25 +231,8 @@ public static class GothicStudySceneBuilder
         };
         root.AddChild(windowBackdrop);
 
-        // Soft moon-halo glow quad centered dead-center over the unified full moon / eclipse below the Gothic title crest!
-        var haloMat = new StandardMaterial3D
-        {
-            AlbedoTexture = CreateRadialSoftTexture(),
-            AlbedoColor = new Color(0.72f, 0.86f, 1.0f, 0.42f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
-        };
-        root.AddChild(new MeshInstance3D
-        {
-            Name = "WindowMoonHalo",
-            Mesh = new QuadMesh { Size = new Vector2(8.0f, 8.0f) },
-            MaterialOverride = haloMat,
-            Position = new Vector3(centerX, wallY + 0.55f, 5.52f),
-            RotationDegrees = new Vector3(90f, 0f, 0f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-        });
+        // Soft lunar halo is computed directly per-pixel inside CreateGothicWindowVistaMaterial
+        // (eliminating the redundant additive quad that caused a bright white WebGL2 square over the center pane).
 
         // Track back-wall stone window mullions/transoms so they cast real shadows in Menu/Transitions (01-05)
         // without projecting a dark top-wall shadow strip across Row 1-2 Match-3 gems in pure overhead gameplay (06)!
@@ -437,7 +419,7 @@ public static class GothicStudySceneBuilder
         };
         var flameHaloMat = new StandardMaterial3D
         {
-            AlbedoTexture = CreateRadialSoftTexture(),
+            AlbedoTexture = CreateAdditiveRadialTexture(),
             AlbedoColor = new Color(1.0f, 0.56f, 0.16f, 0.48f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
@@ -716,7 +698,7 @@ public static class GothicStudySceneBuilder
         // 7. 28 Delicate Cathedral Dust / Scarlet Ember Motes strictly inside the elevated window light zone (ZERO bright specks over the dark front velvet!)
         var dustMat = new StandardMaterial3D
         {
-            AlbedoTexture = CreateRadialSoftTexture(),
+            AlbedoTexture = CreateAdditiveRadialTexture(),
             AlbedoColor = new Color(0.84f, 0.92f, 1.0f, 0.18f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
@@ -752,7 +734,7 @@ public static class GothicStudySceneBuilder
         }
 
         return new StudyChamberRig(
-            root, windowVistaShader, haloMat, windowCurtains, windowShadowCasters, curtainShader, sconceLights, sconceFlames,
+            root, windowVistaShader, windowCurtains, windowShadowCasters, curtainShader, sconceLights, sconceFlames,
             flameCoreMat, flameHaloMat, waxMat, seatedHearthLight, windowMoonSpotLight, indoorProbe, dustMotes, dustMat);
     }
 
@@ -893,8 +875,14 @@ public static class GothicStudySceneBuilder
                     col += vec3(1.0, 0.26, 0.28) * (cloud_glow * 0.45) * (0.20 + 0.80 * bolt_flash) * storm_vis;
                 }
 
+                // Subtle atmospheric lunar halo computed per-pixel (replaces the old additive quad cleanly on WebGL2)
+                float halo_fade = 1.0 - smoothstep(0.62, 0.98, u_eclipse) * 0.88;
+                float moon_halo = exp(-pow(dist / 0.22, 2.0)) * halo_fade;
+                vec3 halo_tint = mix(vec3(0.42, 0.56, 0.78) * 0.16, vec3(0.88, 0.16, 0.20) * 0.24, u_eclipse);
+                col += halo_tint * moon_halo;
+
                 ALBEDO = col;
-                EMISSION = col * mix(0.86, 1.18, u_eclipse);
+                EMISSION = col * mix(0.78, 1.08, u_eclipse);
             }
             """
         };
@@ -1227,7 +1215,7 @@ public static class GothicStudySceneBuilder
         // Delicate moonlit dust motes stirred softly into the air as the heavy crimson velvet sweeps upward in 04!
         var moteMat = new StandardMaterial3D
         {
-            AlbedoTexture = CreateRadialSoftTexture(),
+            AlbedoTexture = CreateAdditiveRadialTexture(),
             AlbedoColor = new Color(0.86f, 0.92f, 1.0f, 0.55f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
@@ -2900,7 +2888,7 @@ public static class GothicStudySceneBuilder
         };
         var vigilFlameHaloMat = new StandardMaterial3D
         {
-            AlbedoTexture = CreateRadialSoftTexture(),
+            AlbedoTexture = CreateAdditiveRadialTexture(),
             AlbedoColor = new Color(1.0f, 0.54f, 0.16f, 0.36f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
@@ -3414,8 +3402,14 @@ public static class GothicStudySceneBuilder
     private static Texture2D? LoadSpriteTexture(string fileName) =>
         GothicCharacterFactory.LoadSpriteTexture(fileName);
 
+    private static ImageTexture? _cachedRadialSoftTexture;
+    private static ImageTexture? _cachedAdditiveRadialTexture;
+
     private static ImageTexture CreateRadialSoftTexture()
     {
+        if (_cachedRadialSoftTexture is not null && GodotObject.IsInstanceValid(_cachedRadialSoftTexture))
+            return _cachedRadialSoftTexture;
+
         const int sz = 64;
         var img = Image.CreateEmpty(sz, sz, false, Image.Format.Rgba8);
         for (var y = 0; y < sz; y++)
@@ -3430,6 +3424,31 @@ public static class GothicStudySceneBuilder
             }
         }
 
-        return ImageTexture.CreateFromImage(img);
+        _cachedRadialSoftTexture = ImageTexture.CreateFromImage(img);
+        return _cachedRadialSoftTexture;
+    }
+
+    private static ImageTexture CreateAdditiveRadialTexture()
+    {
+        if (_cachedAdditiveRadialTexture is not null && GodotObject.IsInstanceValid(_cachedAdditiveRadialTexture))
+            return _cachedAdditiveRadialTexture;
+
+        const int sz = 64;
+        var img = Image.CreateEmpty(sz, sz, false, Image.Format.Rgba8);
+        for (var y = 0; y < sz; y++)
+        {
+            var ny = (y / (float)(sz - 1)) * 2f - 1f;
+            for (var x = 0; x < sz; x++)
+            {
+                var nx = (x / (float)(sz - 1)) * 2f - 1f;
+                var r2 = nx * nx + ny * ny;
+                var a = Math.Clamp(MathF.Exp(-4.2f * r2) * Math.Clamp(1f - MathF.Sqrt(r2), 0f, 1f), 0f, 1f);
+                // Premultiply RGB by radial falloff so GLES3/WebGL2 additive blend corners always contribute exact zero.
+                img.SetPixel(x, y, new Color(a, a, a, a));
+            }
+        }
+
+        _cachedAdditiveRadialTexture = ImageTexture.CreateFromImage(img);
+        return _cachedAdditiveRadialTexture;
     }
 }

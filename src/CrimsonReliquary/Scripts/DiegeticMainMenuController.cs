@@ -1411,9 +1411,9 @@ public partial class DiegeticMainMenuController : Node
                 if (art.FloatingPromptQuad.Visible)
                 {
                     // Gentle ethereal levitation & semi-transparent gold breathing shimmer (zero rigid frame, zero mismatched scaling!)
-                    var floatBob = MathF.Sin(_elapsed * 1.55f) * 0.085f;
-                    var breathe = 0.72f + 0.08f * MathF.Sin(_elapsed * 2.05f);
-                    var alpha = Mathf.Clamp((breathe + h * 0.24f) * lblA, 0f, 0.96f);
+                    var floatBob = MathF.Sin(_elapsed * 1.55f) * 0.105f;
+                    var breathe = 0.76f + 0.08f * MathF.Sin(_elapsed * 2.05f);
+                    var alpha = Mathf.Clamp((breathe + h * 0.20f) * lblA, 0f, 0.96f);
                     art.FloatingPromptQuad.Position = art.FloatingPromptBasePos + new Vector3(0f, 0f, floatBob + h * 0.16f);
                     art.FloatingPromptQuad.Scale = Vector3.One * (1f + h * 0.045f);
                     var tint = new Color(1.0f, 0.95f, 0.84f, alpha).Lerp(new Color(1.0f, 0.98f, 0.90f, alpha), h);
