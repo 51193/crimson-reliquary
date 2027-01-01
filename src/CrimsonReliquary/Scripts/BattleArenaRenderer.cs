@@ -829,7 +829,11 @@ public partial class BattleArenaRenderer : Node
         _heroTurnCooldown = MathF.Max(0f, _heroTurnCooldown - dt);
 
         if (_muzzleFlashLight is not null && GodotObject.IsInstanceValid(_muzzleFlashLight))
-            _muzzleFlashLight.LightEnergy = _heroAttackGlow * 1.25f;
+        {
+            var muzzleE = _heroAttackGlow * 1.25f;
+            _muzzleFlashLight.LightEnergy = muzzleE;
+            _muzzleFlashLight.Visible = muzzleE > 0.015f;
+        }
 
         if (gameOver)
         {
@@ -937,6 +941,9 @@ public partial class BattleArenaRenderer : Node
 
         var eclipse = Match3EffectsController.EclipseIntensity;
         var torchColor = new Color(1.0f, 0.54f, 0.16f).Lerp(new Color(1.0f, 0.20f, 0.14f), eclipse * 0.65f);
+        var isCompat = OS.HasFeature("web")
+            || string.Equals(RenderingServer.GetCurrentRenderingMethod(), "gl_compatibility", StringComparison.Ordinal);
+        var openFactor = (1f - Match3EffectsController.GameBoxOpenAmount) * (1f - Match3EffectsController.MenuPoseAmount);
         for (var i = 0; i < _stageHandles.TorchLights.Count; i++)
         {
             var light = _stageHandles.TorchLights[i];
@@ -945,7 +952,9 @@ public partial class BattleArenaRenderer : Node
                 var flicker = 2.35f + 0.38f * MathF.Sin(_elapsed * 10.5f + i * 2.1f)
                             + 0.18f * MathF.Sin(_elapsed * 23.0f + i * 4.7f);
                 light.LightColor = torchColor;
-                light.LightEnergy = flicker * (1f - Match3EffectsController.GameBoxOpenAmount);
+                var torchE = flicker * openFactor * (isCompat ? 0.64f : 1.0f);
+                light.LightEnergy = torchE;
+                light.Visible = torchE > 0.015f;
             }
         }
 

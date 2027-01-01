@@ -48,8 +48,6 @@ public partial class DiegeticMainMenuController : Node
     private Label _subtitleLabel = null!;
     private PanelContainer _whisperPanel = null!;
     private Label _whisperLabel = null!;
-    private PanelContainer _shroudCalloutPanel = null!;
-    private Label _shroudCalloutLabel = null!;
     private PanelContainer _classDockPanel = null!;
     private readonly Button[] _classButtons = new Button[3];
     private Button _dailyToggleBtn = null!;
@@ -1231,15 +1229,22 @@ public partial class DiegeticMainMenuController : Node
 
         var bloodBlend = Match3EffectsController.EclipseIntensity;
         if (GodotObject.IsInstanceValid(_rig.BloodMoonRimLight))
+        {
             _rig.BloodMoonRimLight.LightEnergy = 0f;
+            _rig.BloodMoonRimLight.Visible = false;
+        }
 
         // Flickering right-desk brass vigil stub candle (physically lights Chronicle Grimoire & right desk props with fiery amber/blood-ember glow!)
         var vigilFade = Mathf.Clamp((menuPose - 0.35f) / 0.65f, 0f, 1f);
         var vigilFlicker = 0.90f + 0.10f * MathF.Sin(_elapsed * 9.4f + 1.9f) * MathF.Cos(_elapsed * 5.7f);
         if (GodotObject.IsInstanceValid(_rig.RightVigilLight))
         {
+            var isCompat = OS.HasFeature("web")
+                || string.Equals(RenderingServer.GetCurrentRenderingMethod(), "gl_compatibility", StringComparison.Ordinal);
             _rig.RightVigilLight.LightColor = new Color(1.0f, 0.66f, 0.30f).Lerp(new Color(1.0f, 0.42f, 0.22f), bloodBlend);
-            _rig.RightVigilLight.LightEnergy = Mathf.Lerp(5.6f, 6.8f, bloodBlend) * vigilFlicker * vigilFade;
+            var vigilEnergy = Mathf.Lerp(5.6f, 6.8f, bloodBlend) * vigilFlicker * vigilFade * (isCompat ? 0.62f : 1.0f);
+            _rig.RightVigilLight.LightEnergy = vigilEnergy;
+            _rig.RightVigilLight.Visible = vigilEnergy > 0.015f;
         }
 
         if (GodotObject.IsInstanceValid(_rig.RightVigilFlame))
@@ -1413,7 +1418,11 @@ public partial class DiegeticMainMenuController : Node
 
             art.AccentMaterial.EmissionEnergyMultiplier = art.BaseEmission + h * 0.95f;
             if (art.LocalLight is not null && GodotObject.IsInstanceValid(art.LocalLight))
-                art.LocalLight.LightEnergy = h * 0.85f * appearEase;
+            {
+                var localEnergy = h * 0.85f * appearEase;
+                art.LocalLight.LightEnergy = localEnergy;
+                art.LocalLight.Visible = localEnergy > 0.015f;
+            }
 
             // Artifact-specific physical animation
             switch (art.ActionId)
@@ -1541,6 +1550,8 @@ public partial class DiegeticMainMenuController : Node
                 _whisperPanel.Visible = !wantCodex;
             if (_ascDockPanel is not null && GodotObject.IsInstanceValid(_ascDockPanel))
                 _ascDockPanel.Visible = !wantCodex;
+            if (_classDockPanel is not null && GodotObject.IsInstanceValid(_classDockPanel))
+                _classDockPanel.Visible = !wantCodex;
             if (wantCodex)
                 RebuildCodexRows();
         }
@@ -1617,6 +1628,7 @@ public partial class DiegeticMainMenuController : Node
         }
 
         RefreshScrollLabels();
+        RefreshClassAndDailyLabels();
         UpdateWhisperText();
         if (_codexOpen || AuditForceCodexOpen)
             RebuildCodexRows();
@@ -1704,34 +1716,6 @@ public partial class DiegeticMainMenuController : Node
     }
     private void BuildShroudCalloutAndClassDock()
     {
-        _shroudCalloutPanel = new PanelContainer
-        {
-            Name = "ShroudBeginCallout",
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-        _shroudCalloutPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        _shroudCalloutPanel.OffsetLeft = -230;
-        _shroudCalloutPanel.OffsetRight = 230;
-        _shroudCalloutPanel.OffsetTop = 104;
-        _shroudCalloutPanel.OffsetBottom = 140;
-        _shroudCalloutPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.14f, 0.028f, 0.045f, 0.88f),
-            new Color(0.96f, 0.76f, 0.38f, 0.94f),
-            borderWidth: 1,
-            cornerRadius: 18,
-            shadowSize: 16,
-            shadowColor: new Color(0.75f, 0.14f, 0.22f, 0.45f)));
-        _overlayRoot.AddChild(_shroudCalloutPanel);
-
-        _shroudCalloutLabel = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        _shroudCalloutLabel.AddThemeFontSizeOverride("font_size", 14);
-        _shroudCalloutLabel.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
-        _shroudCalloutPanel.AddChild(_shroudCalloutLabel);
-
         _classDockPanel = new PanelContainer
         {
             Name = "HunterClassDock",
@@ -1739,8 +1723,8 @@ public partial class DiegeticMainMenuController : Node
         };
         _classDockPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
         _classDockPanel.OffsetLeft = 16;
-        _classDockPanel.OffsetRight = 512;
-        _classDockPanel.OffsetTop = -78;
+        _classDockPanel.OffsetRight = 548;
+        _classDockPanel.OffsetTop = -80;
         _classDockPanel.OffsetBottom = -6;
         _classDockPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
             new Color(0.042f, 0.022f, 0.046f, 0.94f),
@@ -1831,15 +1815,19 @@ public partial class DiegeticMainMenuController : Node
 
     private void RefreshClassAndDailyLabels()
     {
+        if (_dailyToggleBtn is null || !GodotObject.IsInstanceValid(_dailyToggleBtn))
+            return;
+
         var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
-        _shroudCalloutLabel.Text = Match3Loc.FormatForPlatform(Match3Loc.Tr(_lang, "menu.callout.begin"));
 
         for (var i = 0; i < StarterClassCatalog.All.Count && i < _classButtons.Length; i++)
         {
+            if (_classButtons[i] is null || !GodotObject.IsInstanceValid(_classButtons[i]))
+                continue;
             var cls = StarterClassCatalog.All[i];
             var active = string.Equals(cls.Id, _selectedClassId, StringComparison.Ordinal);
             var label = isEn ? cls.NameEn : cls.NameZh;
-            _classButtons[i].Text = Match3Loc.FormatForPlatform(active ? $"✦ {label}" : label);
+            _classButtons[i].Text = Match3Loc.FormatForPlatform(active ? $"★ {label}" : label);
             _classButtons[i].AddThemeColorOverride("font_color", active ? GothicUiTheme.BrightGold : GothicUiTheme.ParchmentIvory);
         }
 

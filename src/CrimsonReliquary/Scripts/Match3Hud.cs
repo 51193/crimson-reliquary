@@ -282,10 +282,10 @@ public partial class Match3Hud : CanvasLayer
         panel.OffsetLeft = 18;
         panel.OffsetTop = 10;
         panel.OffsetRight = 18;
-        panel.OffsetBottom = 78;
-        panel.CustomMinimumSize = new Vector2(0, 68);
+        panel.OffsetBottom = 86;
+        panel.CustomMinimumSize = new Vector2(0, 76);
         panel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.055f, 0.048f, 0.080f, 0.90f),
+            new Color(0.055f, 0.048f, 0.080f, 0.92f),
             GothicUiTheme.BurnishedGold,
             borderWidth: 2,
             cornerRadius: 4,
@@ -295,12 +295,12 @@ public partial class Match3Hud : CanvasLayer
         var margin = new MarginContainer();
         margin.AddThemeConstantOverride("margin_left", 16);
         margin.AddThemeConstantOverride("margin_right", 16);
-        margin.AddThemeConstantOverride("margin_top", 8);
-        margin.AddThemeConstantOverride("margin_bottom", 8);
+        margin.AddThemeConstantOverride("margin_top", 7);
+        margin.AddThemeConstantOverride("margin_bottom", 9);
         panel.AddChild(margin);
 
         var topVbox = new VBoxContainer();
-        topVbox.AddThemeConstantOverride("separation", 4);
+        topVbox.AddThemeConstantOverride("separation", 3);
         margin.AddChild(topVbox);
 
         _topStatsLabel = new RichTextLabel
@@ -716,7 +716,7 @@ public partial class Match3Hud : CanvasLayer
         _prepOverlay = new ColorRect
         {
             Name = "PreRunThemeBanOverlay",
-            Color = new Color(0.020f, 0.015f, 0.036f, 0.90f),
+            Color = new Color(0.018f, 0.012f, 0.030f, 0.78f),
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Stop
         };
@@ -891,10 +891,38 @@ public partial class Match3Hud : CanvasLayer
             };
             var borderColor = isSelected
                 ? GothicUiTheme.BrightGold
-                : (isBanned ? new Color(0.68f, 0.22f, 0.25f, 0.85f) : Color.FromHtml(theme.AccentHex));
+                : (isBanned ? new Color(0.76f, 0.18f, 0.22f, 0.92f) : Color.FromHtml(theme.AccentHex));
             GothicUiTheme.ApplyGhostSecondaryButton(btn, borderColor);
             if (isBanned)
-                btn.AddThemeColorOverride("font_color", new Color(0.78f, 0.56f, 0.58f));
+            {
+                var banStyle = GothicUiTheme.CreatePanelBox(
+                    new Color(0.14f, 0.032f, 0.048f, 0.92f),
+                    isSelected ? GothicUiTheme.BrightGold : new Color(0.76f, 0.18f, 0.22f, 0.92f),
+                    borderWidth: isSelected ? 2 : 1,
+                    cornerRadius: 4,
+                    shadowSize: 4);
+                banStyle.ContentMarginLeft = 10;
+                banStyle.ContentMarginRight = 10;
+                banStyle.ContentMarginTop = 5;
+                banStyle.ContentMarginBottom = 5;
+                btn.AddThemeStyleboxOverride("normal", banStyle);
+                btn.AddThemeColorOverride("font_color", new Color(0.86f, 0.60f, 0.62f));
+            }
+            else if (isSelected)
+            {
+                var selStyle = GothicUiTheme.CreatePanelBox(
+                    new Color(0.14f, 0.095f, 0.16f, 0.96f),
+                    GothicUiTheme.BrightGold,
+                    borderWidth: 2,
+                    cornerRadius: 4,
+                    shadowSize: 6);
+                selStyle.ContentMarginLeft = 10;
+                selStyle.ContentMarginRight = 10;
+                selStyle.ContentMarginTop = 5;
+                selStyle.ContentMarginBottom = 5;
+                btn.AddThemeStyleboxOverride("normal", selStyle);
+                btn.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
+            }
             btn.AddThemeFontSizeOverride("font_size", 12);
             var capturedId = theme.Id;
             btn.Pressed += () =>
