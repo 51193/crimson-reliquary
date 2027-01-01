@@ -324,14 +324,14 @@ public static class Match3Loc
             if (string.Equals(lang, LangEn, StringComparison.OrdinalIgnoreCase))
             {
                 var badgeEn = theme is not null
-                    ? $"{theme.NameEn.ToUpperInvariant()} ({node.Tier}/{node.MaxTier})"
-                    : $"({node.Tier}/{node.MaxTier})";
+                    ? $"{theme.NameEn.ToUpperInvariant()} {node.TierBadgeEn}"
+                    : node.TierBadgeEn;
                 return (node.NameEn, node.DescEn, badgeEn);
             }
 
             var badgeZh = theme is not null
-                ? $"{theme.NameZh} ({node.Tier}/{node.MaxTier})"
-                : $"({node.Tier}/{node.MaxTier})";
+                ? $"{theme.NameZh} {node.TierBadgeZh}"
+                : node.TierBadgeZh;
             return (node.NameZh, node.DescZh, badgeZh);
         }
 

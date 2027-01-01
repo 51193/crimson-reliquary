@@ -265,4 +265,23 @@ public sealed class UnifiedTalentAndXpTests
             Assert.Contains(boughtId, reloadedBattle.GetData(Match3Keys.AugmentsOwnedKey).Items);
         }
     }
+
+    [Fact]
+    public void TalentCardBadges_AlwaysShowOneBasedLevelFraction_WithoutThemeSuffix()
+    {
+        foreach (var node in TalentCatalog.AllNodes)
+        {
+            Assert.True(node.DisplayTier >= 1 && node.DisplayTier <= node.DisplayMaxTier,
+                $"Node '{node.Id}' has invalid display tier ({node.DisplayTier}/{node.DisplayMaxTier}).");
+            Assert.Equal($"({node.DisplayTier}/{node.DisplayMaxTier})", node.TierBadgeZh);
+            Assert.Equal($"({node.DisplayTier}/{node.DisplayMaxTier})", node.TierBadgeEn);
+            Assert.DoesNotContain("主题", node.TierBadgeZh, StringComparison.Ordinal);
+            Assert.DoesNotContain("Theme", node.TierBadgeEn, StringComparison.OrdinalIgnoreCase);
+
+            var aug = AugmentCatalog.Find(node.Id);
+            Assert.NotNull(aug);
+            Assert.NotNull(aug!.ChainBadge);
+            Assert.EndsWith($" ({node.DisplayTier}/{node.DisplayMaxTier})", aug.ChainBadge, StringComparison.Ordinal);
+        }
+    }
 }

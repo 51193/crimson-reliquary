@@ -1133,8 +1133,8 @@ public partial class ShopBox3DRenderer : Node
                     ? (isEn ? tTheme.NameEn : tTheme.NameZh)
                     : string.Empty;
                 var tProgressPrefix = string.IsNullOrEmpty(tThemeLabel)
-                    ? $"({tNode.Tier}/{tNode.MaxTier})"
-                    : $"{tThemeLabel} ({tNode.Tier}/{tNode.MaxTier})";
+                    ? tNode.TierBadgeZh
+                    : $"{tThemeLabel} {tNode.TierBadgeZh}";
                 var tBorder = tNode.Rarity switch
                 {
                     AugmentRarity.Prismatic => new Color(0.84f, 0.54f, 1.0f),
