@@ -100,22 +100,22 @@ public sealed record TalentBuildProjection(
     List<OwnedMercenaryState> Mercenaries);
 
 /// <summary>
-///     Authoritative catalog of 10 Gothic Themes (6 Core × 14 nodes + 4 Support × 6 nodes = 108 nodes),
-///     deterministic Pre-Run Theme Ban generator (4 Active Core + 3 Active Support = 74 active nodes/run),
+///     Authoritative catalog of 14 Gothic Themes (8 Core × 14 nodes + 6 Support × 6 nodes = 148 nodes),
+///     deterministic Pre-Run Theme Ban generator (5 Active Core + 4 Active Support = 94 active nodes/run),
 ///     level-up draft generator, and pure Named Talent Page Black Market Shop generator.
 /// </summary>
 public static class TalentCatalog
 {
-    public const int CoreThemesCount = 6;
-    public const int SupportThemesCount = 4;
-    public const int CoreThemesBannedPerRun = 2;
-    public const int SupportThemesBannedPerRun = 1;
+    public const int CoreThemesCount = 8;
+    public const int SupportThemesCount = 6;
+    public const int CoreThemesBannedPerRun = 3;
+    public const int SupportThemesBannedPerRun = 2;
     public const int DefaultShopTalentBays = 8;
     public const int ExpandedShopTalentBays = 10;
 
     private static readonly TalentThemeDefinition[] _themes =
     [
-        // ---------------- 6 CORE THEMES (14 nodes each = 84) ----------------
+        // ---------------- 8 CORE THEMES (14 nodes each = 112) ----------------
         new("silver_order", ThemeCategory.Core,
             "Silver Order", "银弩圣团",
             "Silver Crossbow & Cathedral Mercenaries", "猎魔银弩与圣堂佣兵团",
@@ -146,7 +146,17 @@ public static class TalentCatalog
             "Board Expansion, Longinus & Eclipse", "棋盘扩张、朗基努斯与日蚀表",
             "#b478e8", "ui_shop_scroll.png"),
 
-        // ---------------- 4 SUPPORT THEMES (6 nodes each = 24) ----------------
+        new("plague_apotheca", ThemeCategory.Core,
+            "Plague Apotheca", "瘟疫秘药",
+            "Plague Censer, Toxic Blight & Alchemy", "瘟疫香炉、剧毒灼蚀与蚀骨炼金",
+            "#48d868", "ui_shop_holywater.png"),
+
+        new("spectral_choir", ThemeCategory.Core,
+            "Spectral Choir", "幽冥唱诗",
+            "Requiem Bell, Soul Echo & Resonance", "镇魂丧钟、幽魂回响与圣歌共鸣",
+            "#b882f8", "ui_shop_storm.png"),
+
+        // ---------------- 6 SUPPORT THEMES (6 nodes each = 36) ----------------
         new("gilded_market", ThemeCategory.Support,
             "Gilded Market", "镀金黑市",
             "Shop Discounts, Interest & Extra Bays", "黑市折扣、利息与扩充货架",
@@ -165,7 +175,17 @@ public static class TalentCatalog
         new("relic_smithing", ThemeCategory.Support,
             "Relic Smithing", "圣物锻造",
             "Tempered Weapons, Crit & Runic Power", "圣银锻造、暴击与符文增幅",
-            "#e88858", "ui_shop_quiver.png")
+            "#e88858", "ui_shop_quiver.png"),
+
+        new("blood_alchemy", ThemeCategory.Support,
+            "Blood Alchemy", "鲜血炼金",
+            "Sanguine Vessels, Martyr Wrath & Siphon", "圣血圣器、殉道狂怒与生命虹吸",
+            "#e8627a", "ui_shop_chalice.png"),
+
+        new("astral_cartography", ThemeCategory.Support,
+            "Astral Cartography", "星象测绘",
+            "XP Magnet, Level-Up Gold & Star Omens", "磁吸经验、升级赏金与星穹预兆",
+            "#68d8f8", "ui_shop_scroll.png")
     ];
 
     private static readonly TalentNodeDefinition[] _nodes =
@@ -621,7 +641,173 @@ public static class TalentCatalog
             "+22% knockback force & +14% weapon damage", "全击退力度 +22% · 全武器伤害 +14%"),
         new("p_rs_runic", "relic_smithing", null, 0, 0, AugmentRarity.Gold,
             "Runic Etching", "符文蚀刻",
-            "+20% AoE radius & +18% mercenary damage", "全范围半径 +20% · 佣兵伤害 +18%")
+            "+20% AoE radius & +18% mercenary damage", "全范围半径 +20% · 佣兵伤害 +18%"),
+
+        // =========================================================================
+        // CORE 7: PLAGUE APOTHECA (14 nodes: 5 + 5 + 4)
+        // =========================================================================
+        // Line A: Plague Censer (Lv.1..5)
+        new("t_pc_1", "plague_apotheca", "line_plague_censer", 1, 5, AugmentRarity.Silver,
+            "Plague Censer I", "瘟疫香炉 I",
+            "Equips Plague Censer (toxic blight AoE & DoT)", "装备瘟疫香炉：投掷剧毒疫雾持续灼蚀"),
+        new("t_pc_2", "plague_apotheca", "line_plague_censer", 2, 5, AugmentRarity.Silver,
+            "Plague Censer II", "瘟疫香炉 II",
+            "Censer Lv.2 · +16% AoE & miasma slow", "香炉升至2级 · 范围+16%并附加减速",
+            PrerequisiteId: "t_pc_1"),
+        new("t_pc_3", "plague_apotheca", "line_plague_censer", 3, 5, AugmentRarity.Gold,
+            "Plague Censer III", "瘟疫香炉 III",
+            "Censer Lv.3 · +20% weapon dmg & blight DoT", "香炉升至3级 · 全武器伤害 +20%",
+            PrerequisiteId: "t_pc_2"),
+        new("t_pc_4", "plague_apotheca", "line_plague_censer", 4, 5, AugmentRarity.Gold,
+            "Plague Censer IV", "瘟疫香炉 IV",
+            "Censer Lv.4 · +24% Emerald gem attack bonus", "香炉升至4级 · 绿宝石攻击增伤 +24%",
+            PrerequisiteId: "t_pc_3"),
+        new("t_pc_5", "plague_apotheca", "line_plague_censer", 5, 5, AugmentRarity.Prismatic,
+            "Blight Cathedral V", "灾疫大圣炉 V",
+            "EVOLVES Censer: lethal venom nova spreads DoT!", "超武进化：剧毒新星引爆全群并蔓延疫毒！",
+            PrerequisiteId: "t_pc_4"),
+
+        // Line B: Corrosive Alchemy (Lv.1..5)
+        new("t_tr_1", "plague_apotheca", "line_transmutation", 1, 5, AugmentRarity.Silver,
+            "Venomous Coating I", "淬毒涂层 I",
+            "Hits deal +18% bonus dmg to slowed/burning foes", "对减速或灼烧敌人额外造成 +18% 伤害"),
+        new("t_tr_2", "plague_apotheca", "line_transmutation", 2, 5, AugmentRarity.Silver,
+            "Corrosive Mist II", "蚀骨毒雾 II",
+            "Approaching foes move 14% slower & +12% AoE", "魔物移速降低14% · 全范围半径 +12%",
+            PrerequisiteId: "t_tr_1"),
+        new("t_tr_3", "plague_apotheca", "line_transmutation", 3, 5, AugmentRarity.Gold,
+            "Miasma Bloom III", "瘴气绽放 III",
+            "Special tiles deal +28% bonus blast damage", "特殊宝石消除额外提升 +28% 爆伤",
+            PrerequisiteId: "t_tr_2"),
+        new("t_tr_4", "plague_apotheca", "line_transmutation", 4, 5, AugmentRarity.Gold,
+            "Alchemical Surge IV", "炼金狂潮 IV",
+            "Green clears dye 1 gem & +18% board speed", "绿消染色共鸣 · 棋盘动画提速 18%",
+            PrerequisiteId: "t_tr_3"),
+        new("t_tr_5", "plague_apotheca", "line_transmutation", 5, 5, AugmentRarity.Prismatic,
+            "Philosopher's Blight V", "贤者毒石 V",
+            "+35% dmg vs slowed/burning foes & +22% weapon!", "对减速/灼烧+35%伤害，武器伤害+22%！",
+            PrerequisiteId: "t_tr_4"),
+
+        // 4 Standalone Perks: Plague Apotheca
+        new("p_pa_vial", "plague_apotheca", null, 0, 0, AugmentRarity.Silver,
+            "Virulent Vial", "剧毒药瓶",
+            "+20% AoE radius & +14% base Match-3 damage", "全范围半径 +20% · 基础三消伤害 +14%"),
+        new("p_pa_spores", "plague_apotheca", null, 0, 0, AugmentRarity.Silver,
+            "Blighted Spores", "疫病孢子",
+            "+25% overflow kill damage & +12% XP gained", "击杀溢出伤害 +25% · 经验获取 +12%"),
+        new("p_pa_caustic", "plague_apotheca", null, 0, 0, AugmentRarity.Gold,
+            "Caustic Catalyst", "腐蚀触媒",
+            "+26% special gem damage & +10% crit chance", "特殊宝石伤害 +26% · 暴击率 +10%"),
+        new("p_pa_elixir", "plague_apotheca", null, 0, 0, AugmentRarity.Gold,
+            "Apothecary's Tonic", "秘药灵剂",
+            "+1 Max Sanctum Shield & heals +1 right now", "圣坛护盾上限 +1 并立刻回复 1 点护盾"),
+
+        // =========================================================================
+        // CORE 8: SPECTRAL CHOIR (14 nodes: 5 + 5 + 4)
+        // =========================================================================
+        // Line A: Cathedral Requiem Bell (Lv.1..5)
+        new("t_rb_1", "spectral_choir", "line_requiem_bell", 1, 5, AugmentRarity.Silver,
+            "Requiem Bell I", "镇魂丧钟 I",
+            "Equips Requiem Bell (resonant arena shockwave)", "装备镇魂丧钟：共鸣声波震荡全场魔物"),
+        new("t_rb_2", "spectral_choir", "line_requiem_bell", 2, 5, AugmentRarity.Silver,
+            "Requiem Bell II", "镇魂丧钟 II",
+            "Bell Lv.2 · +16% combo damage per step", "丧钟升至2级 · 连消每段伤害 +16%",
+            PrerequisiteId: "t_rb_1"),
+        new("t_rb_3", "spectral_choir", "line_requiem_bell", 3, 5, AugmentRarity.Gold,
+            "Requiem Bell III", "镇魂丧钟 III",
+            "Bell Lv.3 · +22% knockback & +14% weapon dmg", "丧钟升至3级 · 击退+22% 武器伤害+14%",
+            PrerequisiteId: "t_rb_2"),
+        new("t_rb_4", "spectral_choir", "line_requiem_bell", 4, 5, AugmentRarity.Gold,
+            "Requiem Bell IV", "镇魂丧钟 IV",
+            "Bell Lv.4 · +25% Amethyst/4+ match attack dmg", "丧钟升至4级 · 紫宝石攻击威力 +25%",
+            PrerequisiteId: "t_rb_3"),
+        new("t_rb_5", "spectral_choir", "line_requiem_bell", 5, 5, AugmentRarity.Prismatic,
+            "Midnight Toll V", "午夜绝响 V",
+            "EVOLVES Bell: double toll shatters & slows all!", "超武进化：双重绝响震碎护盾并减速全场！",
+            PrerequisiteId: "t_rb_4"),
+
+        // Line B: Phantom Echo (Lv.1..5)
+        new("t_se_1", "spectral_choir", "line_soul_echo", 1, 5, AugmentRarity.Silver,
+            "Phantom Echo I", "幽魂回响 I",
+            "+16% crit chance · Spectral attack resonance", "暴击率 +16% · 幽魂攻击共鸣强化"),
+        new("t_se_2", "spectral_choir", "line_soul_echo", 2, 5, AugmentRarity.Silver,
+            "Spectral Cadence II", "幽冥节拍 II",
+            "+20% mercenary attack speed & +14% board speed", "佣兵攻速 +20% · 棋盘节奏 +14%",
+            PrerequisiteId: "t_se_1"),
+        new("t_se_3", "spectral_choir", "line_soul_echo", 3, 5, AugmentRarity.Gold,
+            "Choir Crescendo III", "唱诗渐强 III",
+            "Combo x3+ adds +1.2s freeze & +16% step dmg", "3连消冻结+1.2秒 · 连消每段+16%伤",
+            PrerequisiteId: "t_se_2"),
+        new("t_se_4", "spectral_choir", "line_soul_echo", 4, 5, AugmentRarity.Gold,
+            "Resonant Ward IV", "共鸣灵障 IV",
+            "+1 Max Sanctum Shield & +22% overflow spill", "护盾上限+1 · 击杀溢出伤害 +22%",
+            PrerequisiteId: "t_se_3"),
+        new("t_se_5", "spectral_choir", "line_soul_echo", 5, 5, AugmentRarity.Prismatic,
+            "Wraith Symphony V", "亡灵交响 V",
+            "Every 3 matches fires an extra phantom volley!", "每3次消除额外齐射一次全场幽魂冲击！",
+            PrerequisiteId: "t_se_4"),
+
+        // 4 Standalone Perks: Spectral Choir
+        new("p_sc_chime", "spectral_choir", null, 0, 0, AugmentRarity.Silver,
+            "Funeral Chime", "葬礼风铃",
+            "+14% crit chance & +20% knockback force", "暴击率 +14% · 全击退力度 +20%"),
+        new("p_sc_dirge", "spectral_choir", null, 0, 0, AugmentRarity.Silver,
+            "Hollow Dirge", "空灵挽歌",
+            "Enemies move 14% slower & +16% base damage", "全魔物移速降低14% · 基础伤害 +16%"),
+        new("p_sc_hymn", "spectral_choir", null, 0, 0, AugmentRarity.Gold,
+            "Sanctified Hymn", "祝圣圣歌",
+            "+25% mercenary damage & +18% special damage", "佣兵伤害 +25% · 特殊宝石伤害 +18%"),
+        new("p_sc_vesper", "spectral_choir", null, 0, 0, AugmentRarity.Gold,
+            "Vesper Resonance", "晚祷共鸣",
+            "Active cooldowns -20% & +22% weapon damage", "主动冷却 -20% · 全武器伤害 +22%"),
+
+        // =========================================================================
+        // SUPPORT 11: BLOOD ALCHEMY (6 nodes: 3 + 3)
+        // =========================================================================
+        new("t_ba_1", "blood_alchemy", "line_vitality", 1, 3, AugmentRarity.Silver,
+            "Sanguine Vessel I", "圣血圣器 I",
+            "+1 Max Sanctum Shield & heals +1 Shield", "圣坛护盾上限 +1 并立刻回复 1 点"),
+        new("t_ba_2", "blood_alchemy", "line_vitality", 2, 3, AugmentRarity.Gold,
+            "Sanguine Vessel II", "圣血圣器 II",
+            "+18% base dmg & heals +1 Shield after stages", "基础伤害+18% · 每关通关回复1护盾",
+            PrerequisiteId: "t_ba_1"),
+        new("t_ba_3", "blood_alchemy", "line_vitality", 3, 3, AugmentRarity.Prismatic,
+            "Sanguine Vessel III", "圣血圣器 III",
+            "+2 Max Shield & +26% dmg when Shield <= 2!", "护盾上限+2，护盾≤2时全伤害 +26%！",
+            PrerequisiteId: "t_ba_2"),
+        new("p_ba_tonic", "blood_alchemy", null, 0, 0, AugmentRarity.Silver,
+            "Crimson Tonic", "猩红补剂",
+            "+1 Max Sanctum Shield & +14% knockback force", "护盾上限 +1 · 全击退力度 +14%"),
+        new("p_ba_martyr", "blood_alchemy", null, 0, 0, AugmentRarity.Gold,
+            "Martyr's Wrath", "殉道之怒",
+            "+30% weapon dmg when Sanctum is below full HP", "圣坛未满血时全武器伤害提升 +30%"),
+        new("p_ba_siphon", "blood_alchemy", null, 0, 0, AugmentRarity.Gold,
+            "Vital Siphon", "生命虹吸",
+            "+18% XP gained & +20% Gold from slain foes", "击杀魔物经验 +18% · 金币掉落 +20%"),
+
+        // =========================================================================
+        // SUPPORT 12: ASTRAL CARTOGRAPHY (6 nodes: 3 + 3)
+        // =========================================================================
+        new("t_ac_1", "astral_cartography", "line_starlight", 1, 3, AugmentRarity.Silver,
+            "Astral Compass I", "星穹罗盘 I",
+            "+50% drop magnet speed & +18% XP gained", "磁吸速度 +50% · 经验获取 +18%"),
+        new("t_ac_2", "astral_cartography", "line_starlight", 2, 3, AugmentRarity.Gold,
+            "Astral Compass II", "星穹罗盘 II",
+            "Each Level-Up grants +10 bonus Gold!", "每次升级额外获得 +10 金币赏金！",
+            PrerequisiteId: "t_ac_1"),
+        new("t_ac_3", "astral_cartography", "line_starlight", 3, 3, AugmentRarity.Prismatic,
+            "Astral Compass III", "星穹罗盘 III",
+            "+32% XP gained & +14 bonus Gold per Level-Up!", "经验+32%，每次升级再获+14金币！",
+            PrerequisiteId: "t_ac_2"),
+        new("p_ac_comet", "astral_cartography", null, 0, 0, AugmentRarity.Silver,
+            "Comet Trail", "彗星尾迹",
+            "+45% drop magnet speed & +15% board speed", "磁吸加速 +45% · 棋盘节奏 +15%"),
+        new("p_ac_vault", "astral_cartography", null, 0, 0, AugmentRarity.Gold,
+            "Starlight Vault", "星光宝库",
+            "+20% Gold gained & interest cap rises +10g", "金币获取 +20% · 利息上限升至10金"),
+        new("p_ac_omen", "astral_cartography", null, 0, 0, AugmentRarity.Gold,
+            "Celestial Omen", "天穹预兆",
+            "+4.5% natural special gem spawn rate", "新下落宝石自然特块率 +4.5%")
     ];
 
     private static readonly Dictionary<string, TalentThemeDefinition> _themeMap =
@@ -1149,6 +1335,168 @@ public static class TalentCatalog
                 case "p_rs_runic":
                     stats.AoeRadiusMultiplier += 0.20f;
                     stats.MercDamageMultiplier += 0.18f;
+                    break;
+
+                // ---- CORE 7: PLAGUE APOTHECA ----
+                case "t_pc_1":
+                    SetWeaponLevel(weaponLevels, "plague_censer", 1);
+                    break;
+                case "t_pc_2":
+                    SetWeaponLevel(weaponLevels, "plague_censer", 2);
+                    stats.AoeRadiusMultiplier += 0.16f;
+                    break;
+                case "t_pc_3":
+                    SetWeaponLevel(weaponLevels, "plague_censer", 3);
+                    stats.WeaponDamageMultiplier += 0.20f;
+                    break;
+                case "t_pc_4":
+                    SetWeaponLevel(weaponLevels, "plague_censer", 4);
+                    stats.GreenBonusDamage += 0.24f;
+                    break;
+                case "t_pc_5":
+                    SetWeaponLevel(weaponLevels, "plague_censer", 5);
+                    evolvedWeapons.Add("plague_censer");
+                    break;
+
+                case "t_tr_1":
+                    stats.SlowedBonusDamage += 0.18f;
+                    break;
+                case "t_tr_2":
+                    stats.EnemySpeedMultiplier *= 0.86f;
+                    stats.AoeRadiusMultiplier += 0.12f;
+                    break;
+                case "t_tr_3":
+                    stats.SpecialDamageMultiplier += 0.28f;
+                    break;
+                case "t_tr_4":
+                    stats.GreenDyeResonance = true;
+                    stats.AnimSpeedMultiplier *= 1.18f;
+                    break;
+                case "t_tr_5":
+                    stats.SlowedBonusDamage += 0.35f;
+                    stats.WeaponDamageMultiplier += 0.22f;
+                    break;
+
+                case "p_pa_vial":
+                    stats.AoeRadiusMultiplier += 0.20f;
+                    stats.DamageMultiplier += 0.14f;
+                    break;
+                case "p_pa_spores":
+                    stats.OverflowMultiplier += 0.25f;
+                    stats.XpGainMultiplier += 0.12f;
+                    break;
+                case "p_pa_caustic":
+                    stats.SpecialDamageMultiplier += 0.26f;
+                    stats.CritChance += 0.10f;
+                    break;
+                case "p_pa_elixir":
+                    stats.BonusSanctumMaxHp += 1;
+                    break;
+
+                // ---- CORE 8: SPECTRAL CHOIR ----
+                case "t_rb_1":
+                    SetWeaponLevel(weaponLevels, "requiem_bell", 1);
+                    break;
+                case "t_rb_2":
+                    SetWeaponLevel(weaponLevels, "requiem_bell", 2);
+                    stats.ComboBonusPerStep += 0.16f;
+                    break;
+                case "t_rb_3":
+                    SetWeaponLevel(weaponLevels, "requiem_bell", 3);
+                    stats.KnockbackMultiplier += 0.22f;
+                    stats.WeaponDamageMultiplier += 0.14f;
+                    break;
+                case "t_rb_4":
+                    SetWeaponLevel(weaponLevels, "requiem_bell", 4);
+                    stats.AmethystBonusDamage += 0.25f;
+                    break;
+                case "t_rb_5":
+                    SetWeaponLevel(weaponLevels, "requiem_bell", 5);
+                    evolvedWeapons.Add("requiem_bell");
+                    break;
+
+                case "t_se_1":
+                    stats.CritChance += 0.16f;
+                    break;
+                case "t_se_2":
+                    stats.MercSpeedMultiplier += 0.20f;
+                    stats.AnimSpeedMultiplier *= 1.14f;
+                    break;
+                case "t_se_3":
+                    stats.ComboFreezeSeconds += 1.2f;
+                    stats.ComboBonusPerStep += 0.16f;
+                    break;
+                case "t_se_4":
+                    stats.BonusSanctumMaxHp += 1;
+                    stats.OverflowMultiplier += 0.22f;
+                    break;
+                case "t_se_5":
+                    stats.PhantomVolleyEvery3 = true;
+                    break;
+
+                case "p_sc_chime":
+                    stats.CritChance += 0.14f;
+                    stats.KnockbackMultiplier += 0.20f;
+                    break;
+                case "p_sc_dirge":
+                    stats.EnemySpeedMultiplier *= 0.86f;
+                    stats.DamageMultiplier += 0.16f;
+                    break;
+                case "p_sc_hymn":
+                    stats.MercDamageMultiplier += 0.25f;
+                    stats.SpecialDamageMultiplier += 0.18f;
+                    break;
+                case "p_sc_vesper":
+                    stats.CooldownMultiplier *= 0.80f;
+                    stats.WeaponDamageMultiplier += 0.22f;
+                    break;
+
+                // ---- SUPPORT 11: BLOOD ALCHEMY ----
+                case "t_ba_1":
+                    stats.BonusSanctumMaxHp += 1;
+                    break;
+                case "t_ba_2":
+                    stats.DamageMultiplier += 0.18f;
+                    stats.StageClearHealsSanctum = true;
+                    break;
+                case "t_ba_3":
+                    stats.BonusSanctumMaxHp += 2;
+                    stats.LowHpDamageBonus += 0.26f;
+                    break;
+                case "p_ba_tonic":
+                    stats.BonusSanctumMaxHp += 1;
+                    stats.KnockbackMultiplier += 0.14f;
+                    break;
+                case "p_ba_martyr":
+                    stats.InjuredWeaponDamageBonus += 0.30f;
+                    break;
+                case "p_ba_siphon":
+                    stats.XpGainMultiplier += 0.18f;
+                    stats.GoldGainMultiplier += 0.20f;
+                    break;
+
+                // ---- SUPPORT 12: ASTRAL CARTOGRAPHY ----
+                case "t_ac_1":
+                    stats.PickupMagnetMultiplier += 0.50f;
+                    stats.XpGainMultiplier += 0.18f;
+                    break;
+                case "t_ac_2":
+                    stats.LevelUpGoldBonus += 10;
+                    break;
+                case "t_ac_3":
+                    stats.XpGainMultiplier += 0.32f;
+                    stats.LevelUpGoldBonus += 14;
+                    break;
+                case "p_ac_comet":
+                    stats.PickupMagnetMultiplier += 0.45f;
+                    stats.AnimSpeedMultiplier *= 1.15f;
+                    break;
+                case "p_ac_vault":
+                    stats.GoldGainMultiplier += 0.20f;
+                    stats.InterestCap = Math.Max(stats.InterestCap, 10);
+                    break;
+                case "p_ac_omen":
+                    stats.NaturalSpecialChance += 0.045f;
                     break;
             }
         }

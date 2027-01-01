@@ -181,6 +181,20 @@ public static class ArsenalCatalog
             EvolvedDescription: "EVOLVED: Cataclysmic 2D shockwave crushing & hurling back the entire front line!",
             BaseDamage: 28, DamagePerLevel: 14, AoeRadius: 2.60f, Knockback: 1.15f, BaseCost: 17),
 
+        new("plague_censer", "Plague Censer",
+            "Hurls toxic blight clouds that slow & poison dense packs. Green gems grant +35% bonus.",
+            AffinityColor: 2, PairAccessoryId: "alchemy_tar",
+            EvolvedName: "Blight Cathedral Censer",
+            EvolvedDescription: "EVOLVED: Engulfs the horde in spreading emerald venom novas & lethal blight DoT!",
+            BaseDamage: 21, DamagePerLevel: 11, AoeRadius: 2.15f, Knockback: 0.18f, BaseCost: 16),
+
+        new("requiem_bell", "Cathedral Requiem Bell",
+            "Tolls a wide resonant shockwave pushing foes back. Amethyst gems grant +35% bonus.",
+            AffinityColor: 4, PairAccessoryId: "lightning_crest",
+            EvolvedName: "Midnight Toll",
+            EvolvedDescription: "EVOLVED: Double-tolls across the full plaza, shattering wards & slowing every foe!",
+            BaseDamage: 23, DamagePerLevel: 12, AoeRadius: 3.45f, Knockback: 0.72f, BaseCost: 17),
+
         // Prismatic Exclusive God-Weapons (cannot appear in shop)
         new("longinus_spear", "Spear of Longinus",
             "PRISMATIC RELIC: Every 3 matches fires a radiant full-arena piercing lance!",

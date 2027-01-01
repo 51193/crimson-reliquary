@@ -179,6 +179,16 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             var mult = Match3Balance.ComputeThreeBucketDamageMultiplier(
                 stats, accDamageMult, combo, clearCount, freezeTimer, freezeDmgMult,
                 redMatched: colorCounts[0] > 0, isCrit);
+            if (stats.GreenBonusDamage > 0f && colorCounts[2] > 0)
+                mult *= 1f + stats.GreenBonusDamage;
+            if (stats.AmethystBonusDamage > 0f && (colorCounts[4] > 0 || fourColorSynergy))
+                mult *= 1f + stats.AmethystBonusDamage;
+            var curSanctumHp = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumHp, Match3Keys.BattleDefaultSanctumHp);
+            var curSanctumMaxHp = Math.Max(1, BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumMaxHp, Match3Keys.BattleDefaultSanctumHp));
+            if (stats.LowHpDamageBonus > 0f && curSanctumHp <= 2)
+                mult *= 1f + stats.LowHpDamageBonus;
+            if (stats.SlowedBonusDamage > 0f && enemies.Exists(static e => e.SlowTimer > 0.05f || e.BurnTimer > 0.05f))
+                mult *= 1f + stats.SlowedBonusDamage * 0.65f;
             if (clearCount >= 4 && classDef.BonusSpecialDamageMult > 1.001f)
                 mult *= classDef.BonusSpecialDamageMult;
             if (boardColors <= 4)
@@ -249,8 +259,11 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                     var hasColorAffinity = (def.AffinityColor >= 0 && def.AffinityColor < colorCounts.Length && colorCounts[def.AffinityColor] > 0)
                         || (def.AffinityColor >= boardColors && fourColorSynergy);
                     var affinityBonus = hasColorAffinity ? 1.35f : 1.0f;
+                    var injuredBonus = (stats.InjuredWeaponDamageBonus > 0f && curSanctumHp < curSanctumMaxHp)
+                        ? (1f + stats.InjuredWeaponDamageBonus)
+                        : 1.0f;
                     var wDmg = Math.Max(6, (int)MathF.Round((def.BaseDamage + (ownedW.Level - 1) * def.DamagePerLevel)
-                        * (ownedW.Evolved ? 1.65f : 1.0f) * mult * affinityBonus * Match3Balance.WeaponBaseDamageFactor * layerWeight));
+                        * (ownedW.Evolved ? 1.65f : 1.0f) * mult * affinityBonus * injuredBonus * Match3Balance.WeaponBaseDamageFactor * layerWeight));
                     var radius = def.AoeRadius * accAoeMult * (ownedW.Evolved ? 1.45f : 1f);
                     var kb = def.Knockback * accKnockbackMult * (ownedW.Evolved ? 1.4f : 1f);
 
@@ -318,6 +331,23 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 }
 
                 entity.SetData(Match3Keys.BattleLonginusCounter, longinusCnt);
+            }
+
+            // Spectral Choir capstone: Wraith Symphony V fires a resonant full-plaza phantom volley every 3 matches!
+            if (isFirstWaveInLayer && stats.PhantomVolleyEvery3 && enemies.Count > 0)
+            {
+                var echoCnt = BattleDataReader.ReadInt(entity, Match3Keys.BattleLonginusCounter) + (stats.HasLonginusSpear ? 0 : 1);
+                if (!stats.HasLonginusSpear)
+                    entity.SetData(Match3Keys.BattleLonginusCounter, echoCnt >= 3 ? 0 : echoCnt);
+                if ((stats.HasLonginusSpear && BattleDataReader.ReadInt(entity, Match3Keys.BattleLonginusCounter) == 0) ||
+                    (!stats.HasLonginusSpear && echoCnt >= 3))
+                {
+                    var echoDmg = Math.Max(18, (int)MathF.Round(72 * mult * layerWeight));
+                    newKills += BattleRules.Apply2DAoeDamage(
+                        enemies, 0f, 0f, BattleRules.ArenaHalfExtent * 1.15f, echoDmg, 0.55f * accKnockbackMult,
+                        slowSeconds: 1.2f, ascension: ascension, attackColor: 4, evolvedExecute: ascProfile.EvolvedExecuteBonus, damageLog: damageEvents, isSuper: true);
+                    vfxCues.Add(new BattleVfxCue { Kind = "phantom_volley", FromX = 0f, FromY = 0f, ToX = 0f, ToY = 0f, Radius = 5.4f, Evolved = true });
+                }
             }
 
             // Astral Meteor augment
@@ -1083,6 +1113,45 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 kills += BattleRules.Apply2DAoeDamage(enemies, 0f, 0f, radius, damage, knockback, slowSeconds: evolved ? 1.5f : 0.6f, ascension: ascension, attackColor: color, evolvedExecute: evolvedExecute, damageLog: damageEvents, isSuper: evolved);
                 cues.Add(new BattleVfxCue { Kind = "sanctum_hammer", FromX = 0f, FromY = 0f, ToX = 0f, ToY = 0f, Radius = radius, Evolved = evolved });
                 break;
+
+            case "plague_censer":
+                // Toxic alchemical censer: hurls blight clouds at densest enemy pack, inflicting heavy poison DoT & slow!
+                var (px, py) = BattleRules.FindDensestCluster(enemies, radius);
+                kills += BattleRules.Apply2DAoeDamage(
+                    enemies, px, py, radius, damage, knockback,
+                    slowSeconds: evolved ? 2.8f : 1.8f,
+                    burnDps: evolved ? damage * 0.46f : damage * 0.28f,
+                    burnSeconds: evolved ? 4.2f : 3.2f,
+                    ascension: ascension, attackColor: color, evolvedExecute: evolvedExecute, damageLog: damageEvents, isSuper: evolved);
+                if (evolved && enemies.Count > 0)
+                {
+                    kills += BattleRules.Apply2DAoeDamage(
+                        enemies, 0f, 0f, radius * 1.15f, Math.Max(8, (int)MathF.Round(damage * 0.45f)), 0.1f,
+                        slowSeconds: 2.0f, burnDps: damage * 0.30f, burnSeconds: 3.4f,
+                        ascension: ascension, attackColor: color, evolvedExecute: true);
+                }
+                cues.Add(new BattleVfxCue { Kind = "plague_censer", FromX = 0f, FromY = 0f, ToX = px, ToY = py, Radius = radius, Evolved = evolved });
+                break;
+
+            case "requiem_bell":
+                // Cathedral Requiem Bell: wide resonant shockwave pushing foes back; Midnight Toll double-tolls & shatters color wards!
+                kills += BattleRules.Apply2DAoeDamage(
+                    enemies, 0f, 0f, radius, damage, knockback,
+                    slowSeconds: evolved ? 2.4f : 1.0f,
+                    ascension: ascension, attackColor: color, evolvedExecute: evolvedExecute, damageLog: damageEvents, isSuper: evolved);
+                if (evolved && enemies.Count > 0)
+                {
+                    foreach (var foe in enemies)
+                    {
+                        if (foe.WardColor >= 0 && foe.WardHp > 0)
+                            foe.WardHp = Math.Max(0, foe.WardHp - Math.Max(20, foe.WardMaxHp / 2));
+                    }
+                    kills += BattleRules.Apply2DAoeDamage(
+                        enemies, 0f, 0f, BattleRules.ArenaHalfExtent * 1.1f, Math.Max(8, (int)MathF.Round(damage * 0.55f)), knockback * 0.5f,
+                        slowSeconds: 1.6f, ascension: ascension, attackColor: color, evolvedExecute: true);
+                }
+                cues.Add(new BattleVfxCue { Kind = "requiem_bell", FromX = 0f, FromY = 0f, ToX = 0f, ToY = 0f, Radius = radius, Evolved = evolved });
+                break;
         }
 
         return kills;
@@ -1727,6 +1796,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             var pendingLevelUps = BattleDataReader.ReadInt(battle, Match3Keys.BattlePendingLevelUps);
             var leveledUp = false;
 
+            var levelUpGoldEarned = 0;
             while (xp >= xpToNext)
             {
                 xp -= xpToNext;
@@ -1734,7 +1804,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 xpToNext = BattleRules.XpRequiredForLevel(level);
                 pendingLevelUps++;
                 leveledUp = true;
+                if (stats.LevelUpGoldBonus > 0)
+                    levelUpGoldEarned += stats.LevelUpGoldBonus;
             }
+
+            if (levelUpGoldEarned > 0)
+                battle.SetData(Match3Keys.BattleGold, BattleDataReader.ReadInt(battle, Match3Keys.BattleGold) + levelUpGoldEarned);
 
             battle.SetData(Match3Keys.BattleXp, xp);
             battle.SetData(Match3Keys.BattleLevel, level);
@@ -1785,6 +1860,10 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             case "t_rv_3":
             case "p_cc_chalice":
             case "p_cb_fortify":
+            case "p_pa_elixir":
+            case "t_se_4":
+            case "t_ba_1":
+            case "p_ba_tonic":
                 {
                     var maxHp = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumMaxHp) + 1;
                     var hp = Math.Min(maxHp, BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumHp) + 1);
@@ -1793,6 +1872,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                     break;
                 }
             case "t_ag_5":
+            case "t_ba_3":
                 {
                     var maxHp = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumMaxHp) + 2;
                     var hp = Math.Min(maxHp, BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumHp) + 2);

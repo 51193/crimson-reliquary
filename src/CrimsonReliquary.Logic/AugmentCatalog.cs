@@ -73,6 +73,13 @@ public sealed class AugmentBuildStats
     public int ColorBombEveryNMoves { get; set; }
     public float CooldownMultiplier { get; set; } = 1f;
     public float RedBonusDamage { get; set; }
+    public float GreenBonusDamage { get; set; }
+    public float AmethystBonusDamage { get; set; }
+    public float SlowedBonusDamage { get; set; }
+    public bool PhantomVolleyEvery3 { get; set; }
+    public float LowHpDamageBonus { get; set; }
+    public float InjuredWeaponDamageBonus { get; set; }
+    public int LevelUpGoldBonus { get; set; }
     public float BlueCooldownReducePerGem { get; set; }
     public bool GreenDyeResonance { get; set; }
     public bool KillForgesSpecial { get; set; }
