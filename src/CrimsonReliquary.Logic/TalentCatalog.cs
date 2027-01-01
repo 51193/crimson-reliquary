@@ -1432,12 +1432,12 @@ public static class TalentCatalog
         ArgumentNullException.ThrowIfNull(node);
         var baseCost = node.Rarity switch
         {
-            AugmentRarity.Silver => 15,
-            AugmentRarity.Gold => 23,
-            _ => 34
+            AugmentRarity.Silver => 24,
+            AugmentRarity.Gold => 38,
+            _ => 56
         };
-        var tierPremium = node.IsStandalone ? 0 : Math.Max(0, node.Tier - 1) * 2;
-        return Math.Max(6, (int)MathF.Round((baseCost + tierPremium) * priceMultiplier));
+        var tierPremium = node.IsStandalone ? 0 : Math.Max(0, node.Tier - 1) * 5;
+        return Math.Max(10, (int)MathF.Round((baseCost + tierPremium) * priceMultiplier));
     }
 
     private static List<TalentNodeDefinition> CollectEligibleNodes(

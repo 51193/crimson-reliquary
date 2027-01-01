@@ -1231,9 +1231,9 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         var reward = new StageRewardSummary
         {
             ClearedStage = clearedStage,
-            BaseBounty = Math.Max(8, (int)MathF.Round((9 + clearedStage * 2) * bountyMult)),
+            BaseBounty = Math.Max(8, (int)MathF.Round((8 + clearedStage * 2) * bountyMult)),
             ScoreBonus = Match3Balance.ComputeScoreBonus(clearedStage, boardScore - startScore),
-            NoHitBonus = tookHit ? 0 : (int)MathF.Round(10f * ascProfile.NoHitBonusMultiplier),
+            NoHitBonus = tookHit ? 0 : (int)MathF.Round(6f * ascProfile.NoHitBonusMultiplier),
             InterestBonus = Math.Min(stats.InterestCap, gold / 10)
         };
 
