@@ -445,15 +445,15 @@ public partial class DiegeticMainMenuController : Node
         _subtitleLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.02f, 0.05f, 0.95f));
         titleBox.AddChild(_subtitleLabel);
 
-        // Sleek seamless dark-obsidian & antique-gold bottom whisper bar (clean StyleBoxFlat — ZERO 9-slice center seam behind text!)
+        // Sleek seamless dark-obsidian & antique-gold bottom whisper bar anchored cleanly BETWEEN Left Class Dock & Right Ascension Dock (ZERO overlap at 1280px+!)
         _whisperPanel = new PanelContainer
         {
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _whisperPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
-        _whisperPanel.OffsetLeft = -315;
-        _whisperPanel.OffsetRight = 315;
-        _whisperPanel.OffsetTop = -42;
+        _whisperPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
+        _whisperPanel.OffsetLeft = 456;
+        _whisperPanel.OffsetRight = -320;
+        _whisperPanel.OffsetTop = -44;
         _whisperPanel.OffsetBottom = -6;
         _whisperPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
             new Color(0.040f, 0.024f, 0.046f, 0.92f),
@@ -465,8 +465,8 @@ public partial class DiegeticMainMenuController : Node
         _overlayRoot.AddChild(_whisperPanel);
 
         var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        margin.AddThemeConstantOverride("margin_left", 28);
-        margin.AddThemeConstantOverride("margin_right", 28);
+        margin.AddThemeConstantOverride("margin_left", 14);
+        margin.AddThemeConstantOverride("margin_right", 14);
         margin.AddThemeConstantOverride("margin_top", 5);
         margin.AddThemeConstantOverride("margin_bottom", 6);
         _whisperPanel.AddChild(margin);
@@ -475,9 +475,10 @@ public partial class DiegeticMainMenuController : Node
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
+            ClipText = true,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _whisperLabel.AddThemeFontSizeOverride("font_size", 14);
+        _whisperLabel.AddThemeFontSizeOverride("font_size", 13);
         _whisperLabel.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
         margin.AddChild(_whisperLabel);
 
@@ -487,8 +488,8 @@ public partial class DiegeticMainMenuController : Node
             MouseFilter = Control.MouseFilterEnum.Stop
         };
         _ascDockPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
-        _ascDockPanel.OffsetLeft = -348;
-        _ascDockPanel.OffsetRight = -16;
+        _ascDockPanel.OffsetLeft = -308;
+        _ascDockPanel.OffsetRight = -14;
         _ascDockPanel.OffsetTop = -44;
         _ascDockPanel.OffsetBottom = -6;
         _ascDockPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
@@ -1722,9 +1723,9 @@ public partial class DiegeticMainMenuController : Node
             MouseFilter = Control.MouseFilterEnum.Stop
         };
         _classDockPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
-        _classDockPanel.OffsetLeft = 16;
-        _classDockPanel.OffsetRight = 548;
-        _classDockPanel.OffsetTop = -80;
+        _classDockPanel.OffsetLeft = 14;
+        _classDockPanel.OffsetRight = 446;
+        _classDockPanel.OffsetTop = -76;
         _classDockPanel.OffsetBottom = -6;
         _classDockPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
             new Color(0.042f, 0.022f, 0.046f, 0.94f),
@@ -1755,16 +1756,18 @@ public partial class DiegeticMainMenuController : Node
             var cls = StarterClassCatalog.All[i];
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(106, 26),
+                CustomMinimumSize = new Vector2(88, 25),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
             };
+            btn.AddThemeFontSizeOverride("font_size", 12);
             GothicUiTheme.ApplyGhostSecondaryButton(btn, GothicUiTheme.ParchmentIvory);
             btn.Pressed += () => SelectStarterClass(cls.Id);
             topRow.AddChild(btn);
             _classButtons[i] = btn;
         }
 
-        _dailyToggleBtn = new Button { CustomMinimumSize = new Vector2(138, 26) };
+        _dailyToggleBtn = new Button { CustomMinimumSize = new Vector2(114, 25) };
+        _dailyToggleBtn.AddThemeFontSizeOverride("font_size", 12);
         GothicUiTheme.ApplyGhostSecondaryButton(_dailyToggleBtn, new Color(1.0f, 0.68f, 0.42f));
         _dailyToggleBtn.Pressed += ToggleDailyMode;
         topRow.AddChild(_dailyToggleBtn);
