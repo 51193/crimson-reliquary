@@ -213,9 +213,9 @@ public static class Match3Balance
         for (var a = 0; a <= Match3Keys.MaxAscensionLevel; a++)
         {
             var e = a / (float)Match3Keys.MaxAscensionLevel;
-            var enemyHp = a == 0 ? 1.0f : (1.03f + a * 0.030f);
-            var enemySpeed = a == 0 ? 1.05f : (1.05f + (a >= 5 ? 0.04f : 0f) + a * 0.009f);
-            var bossHp = a == 0 ? 1.0f : (1.035f + a * 0.033f);
+            var enemyHp = a == 0 ? 1.0f : (1.03f + a * 0.042f);
+            var enemySpeed = a == 0 ? 1.05f : (1.05f + (a >= 5 ? 0.05f : 0f) + a * 0.014f);
+            var bossHp = a == 0 ? 1.0f : (1.06f + a * 0.055f);
             var spawnMult = a < 5 ? MathF.Max(0.94f, 1.0f - a * 0.015f) : MathF.Max(0.82f, 0.92f - (a - 5) * 0.010f);
             var curseMult = a >= 8 ? 0.78f : (a >= 3 ? 0.88f : 1.0f);
             var dpsCap = a >= 11 ? 0.11f : (a >= 5 ? 0.125f : 0.14f);
@@ -384,7 +384,7 @@ public static class Match3Balance
     public static float StageHpScale(int stage, int ascension = 0)
     {
         var exponent = Math.Max(0, stage - 1);
-        return MathF.Pow(1.15f, exponent) * GetProfile(ascension).EnemyHpMultiplier;
+        return MathF.Pow(1.20f, exponent) * GetProfile(ascension).EnemyHpMultiplier;
     }
 
     /// <summary>I5: Bounded post-stage Match-3 score gold bonus.</summary>

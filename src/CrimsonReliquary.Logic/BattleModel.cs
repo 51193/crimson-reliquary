@@ -873,7 +873,7 @@ public static class BattleRules
     public static int XpRequiredForLevel(int level)
     {
         var l = Math.Max(1, level) - 1;
-        return 38 + l * 20 + l * l * 2;
+        return 38 + l * 28 + l * l * 3;
     }
 
     /// <summary>
@@ -896,7 +896,7 @@ public static class BattleRules
             for (var i = 0; i < 3; i++)
             {
                 AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.XpBoss, 45, posX, posY, nextInt);
-                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 6, posX, posY, nextInt);
+                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 5, posX, posY, nextInt);
             }
             return;
         }
@@ -906,19 +906,19 @@ public static class BattleRules
             case BattleEnemyKind.Golem:
             case BattleEnemyKind.Banshee:
                 AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.XpElite, 20, posX, posY, nextInt);
-                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 3, posX, posY, nextInt);
+                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 2, posX, posY, nextInt);
                 break;
 
             case BattleEnemyKind.Orc:
             case BattleEnemyKind.Splitter:
                 AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.XpMedium, 7, posX, posY, nextInt);
-                if (nextInt(100) < 40)
+                if (nextInt(100) < 28)
                     AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 1, posX, posY, nextInt);
                 break;
 
             default:
                 AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.XpSmall, 3, posX, posY, nextInt);
-                if (nextInt(100) < 20)
+                if (nextInt(100) < 14)
                     AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 1, posX, posY, nextInt);
                 break;
         }
