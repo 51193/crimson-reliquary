@@ -14,7 +14,8 @@ public enum ShopOfferKind
     Accessory = 1,
     Mercenary = 2,
     SanctumHeal = 3,
-    AugmentScroll = 4
+    AugmentScroll = 4,
+    TalentPage = 5
 }
 
 /// <summary>Immutable descriptor for a Vampire-Survivors-style weapon and its evolved super-weapon.</summary>

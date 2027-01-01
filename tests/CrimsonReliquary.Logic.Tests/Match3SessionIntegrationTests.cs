@@ -504,6 +504,9 @@ public sealed class Match3SessionIntegrationTests
         world.RegisterStrategy(() => new BattleTogglePauseActiveStrategy());
         world.RegisterStrategy(() => new BattleToggleAutoCastActiveStrategy());
         world.RegisterStrategy(() => new BattleEnterEndlessActiveStrategy());
+        world.RegisterStrategy(() => new BattleOpenPrepActiveStrategy());
+        world.RegisterStrategy(() => new BattlePrepRerollBansActiveStrategy());
+        world.RegisterStrategy(() => new BattlePrepConfirmActiveStrategy());
         world.RegisterStrategy(() => new AugmentPickActiveStrategy());
         world.RegisterStrategy(() => new AugmentRerollActiveStrategy());
         world.RegisterStrategy(() => new AugmentCastSkillActiveStrategy());
@@ -634,8 +637,8 @@ public sealed class Match3SessionIntegrationTests
             new OwnedWeaponState { Id = "silver_crossbow", Level = 4, Evolved = true }
         ]);
         var expectedAccessories = new StringIdList(["silver_quiver", "alchemy_tar"]);
-        var expectedOwnedAugs = new StringIdList(["sharp_blade", "topaz_gold"]);
-        var expectedPendingAugs = new StringIdList(["combo_mastery_1", "lucky_crit"]);
+        var expectedOwnedAugs = new StringIdList(["t_lg_1", "p_gm_topaz"]);
+        var expectedPendingAugs = new StringIdList(["t_cs_1", "p_so_precision"]);
         var expectedWaves = new ClearWaveList(
         [
             new ClearWave

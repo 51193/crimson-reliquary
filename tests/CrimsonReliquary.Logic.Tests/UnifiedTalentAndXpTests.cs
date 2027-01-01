@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using CrimsonReliquary.Logic;
+using CrimsonReliquary.Logic.Strategies;
+using Origo.Core.Abstractions.Entity;
+using Xunit;
+
+namespace CrimsonReliquary.Logic.Tests;
+
+[Collection("Match3Host")]
+public sealed class UnifiedTalentAndXpTests
+{
+    [Fact]
+    public void TalentCatalog_HasExact10ThemesAnd108ValidConciseNodes()
+    {
+        Assert.Equal(10, TalentCatalog.AllThemes.Count);
+        Assert.Equal(6, TalentCatalog.AllThemes.Count(static t => t.Category == ThemeCategory.Core));
+        Assert.Equal(4, TalentCatalog.AllThemes.Count(static t => t.Category == ThemeCategory.Support));
+        Assert.Equal(108, TalentCatalog.AllNodes.Count);
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var theme in TalentCatalog.AllThemes)
+        {
+            var nodes = TalentCatalog.GetNodesInTheme(theme.Id);
+            var expected = theme.Category == ThemeCategory.Core ? 14 : 6;
+            Assert.Equal(expected, nodes.Count);
+        }
+
+        foreach (var node in TalentCatalog.AllNodes)
+        {
+            Assert.True(ids.Add(node.Id), $"Duplicate talent ID '{node.Id}'.");
+            Assert.NotNull(TalentCatalog.FindTheme(node.ThemeId));
+            Assert.False(string.IsNullOrWhiteSpace(node.NameEn));
+            Assert.False(string.IsNullOrWhiteSpace(node.NameZh));
+            Assert.True(node.DescEn.Length <= 52, $"Node '{node.Id}' EN desc too long ({node.DescEn.Length} chars) for 3D shop plaque: {node.DescEn}");
+            Assert.True(node.DescZh.Length <= 28, $"Node '{node.Id}' ZH desc too long ({node.DescZh.Length} chars) for 3D shop plaque: {node.DescZh}");
+
+            if (node.PrerequisiteId is not null)
+            {
+                var prereq = TalentCatalog.FindNode(node.PrerequisiteId);
+                Assert.NotNull(prereq);
+                Assert.Equal(node.ThemeId, prereq!.ThemeId);
+                Assert.Equal(node.LineId, prereq.LineId);
+                Assert.Equal(node.Tier - 1, prereq.Tier);
+            }
+        }
+    }
+
+    [Fact]
+    public void ThemeBanTable_Bans2Core1SupportProtectsStarterClassAndFiltersPools()
+    {
+        foreach (var cls in StarterClassCatalog.All)
+        {
+            var rng = new Random(1234 + cls.Id.Length);
+            var bans = TalentCatalog.GenerateThemeBans(cls.HomeThemeId, max => rng.Next(max), rerollsRemaining: 1, prepOpen: true);
+
+            Assert.Equal(7, bans.ActiveThemes.Length);
+            Assert.Equal(3, bans.BannedThemes.Length);
+            Assert.True(bans.IsThemeActive(cls.HomeThemeId), $"Starter class '{cls.Id}' home theme '{cls.HomeThemeId}' must NEVER be banned!");
+            Assert.False(bans.IsThemeBanned(cls.HomeThemeId));
+
+            var bannedCore = bans.BannedThemes.Count(id => TalentCatalog.FindTheme(id)!.Category == ThemeCategory.Core);
+            var bannedSupport = bans.BannedThemes.Count(id => TalentCatalog.FindTheme(id)!.Category == ThemeCategory.Support);
+            Assert.Equal(2, bannedCore);
+            Assert.Equal(1, bannedSupport);
+
+            var activeNodeCount = TalentCatalog.AllNodes.Count(n => bans.IsThemeActive(n.ThemeId));
+            Assert.Equal(74, activeNodeCount);
+
+            // Drafts & Named Talent Page Shop must NEVER offer nodes from banned themes!
+            for (var trial = 0; trial < 40; trial++)
+            {
+                var draft = TalentCatalog.GenerateDraftChoices([cls.StarterTalentId], [], trial, max => rng.Next(max), choiceCount: 4, bans: bans);
+                foreach (var id in draft)
+                {
+                    var node = TalentCatalog.FindNode(id)!;
+                    Assert.True(bans.IsThemeActive(node.ThemeId), $"Banned theme '{node.ThemeId}' leaked into draft via '{id}'.");
+                }
+
+                var shop = TalentCatalog.RollShopTalentOffers([], [cls.StarterTalentId], [], bans, 5, 5, 1f, max => rng.Next(max));
+                var talentPages = shop.Where(static o => o.Kind == ShopOfferKind.TalentPage).ToList();
+                Assert.Equal(TalentCatalog.DefaultShopTalentBays, talentPages.Count);
+                foreach (var offer in talentPages)
+                {
+                    var node = TalentCatalog.FindNode(offer.ItemId)!;
+                    Assert.True(bans.IsThemeActive(node.ThemeId), $"Banned theme '{node.ThemeId}' leaked into shop via '{offer.ItemId}'.");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void BuildProjection_UnifiesWeaponsEvolutionsAndCathedralMercenaries()
+    {
+        var lv1 = TalentCatalog.EvaluateBuild(["t_cb_1"]);
+        var cb1 = Assert.Single(lv1.Weapons);
+        Assert.Equal("silver_crossbow", cb1.Id);
+        Assert.Equal(1, cb1.Level);
+        Assert.False(cb1.Evolved);
+        Assert.Empty(lv1.Mercenaries);
+
+        // Maxing Silver Crossbow Lv.1..5 auto-evolves it without needing a separate accessory slot!
+        var lv5 = TalentCatalog.EvaluateBuild(["t_cb_1", "t_cb_2", "t_cb_3", "t_cb_4", "t_cb_5"]);
+        var cb5 = Assert.Single(lv5.Weapons);
+        Assert.Equal(5, cb5.Level);
+        Assert.True(cb5.Evolved);
+
+        // Cathedral Vanguard line Lv.1..5 progressively deploys 1 -> 2 -> 4 mercenaries and promotes them to 2★ -> 3★!
+        Assert.Single(TalentCatalog.EvaluateBuild(["t_vg_1"]).Mercenaries);
+        Assert.Equal(2, TalentCatalog.EvaluateBuild(["t_vg_1", "t_vg_2"]).Mercenaries.Count);
+        var fullSquad = TalentCatalog.EvaluateBuild(["t_vg_1", "t_vg_2", "t_vg_3"]).Mercenaries;
+        Assert.Equal(4, fullSquad.Count);
+        Assert.All(fullSquad, static m => Assert.Equal(1, m.Star));
+
+        var veteranSquad = TalentCatalog.EvaluateBuild(["t_vg_1", "t_vg_2", "t_vg_3", "t_vg_4"]).Mercenaries;
+        Assert.All(veteranSquad, static m => Assert.Equal(2, m.Star));
+
+        var crusadeSquad = TalentCatalog.EvaluateBuild(["t_vg_1", "t_vg_2", "t_vg_3", "t_vg_4", "t_vg_5"]).Mercenaries;
+        Assert.All(crusadeSquad, static m => Assert.Equal(3, m.Star));
+    }
+
+    [Fact]
+    public void PhysicalDrops_SpawnMagnetAbsorbTriggerLevelUpDraftAndSaveLoadRoundTrip()
+    {
+        var fs = new SafeInMemoryFileSystem();
+        ThemeBanState savedBans;
+        int savedLevel;
+        int savedXp;
+        string boughtId;
+
+        using (var host = Match3SessionIntegrationTests.CreateMatch3Host(includeBattle: true, fs: fs))
+        {
+            var session = host.Runtime.SessionManager.ForegroundSession!;
+            var board = session.FindByName(Match3Keys.BoardEntityName)!;
+            var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+
+            // Test Pre-Run Prep & Ban Table Reroll flow
+            battle.InvokeStrategy(Match3Keys.BattleOpenPrepActive);
+            var initialBans = battle.GetData(Match3Keys.BattleThemeBansKey);
+            Assert.True(initialBans.PrepOpen);
+            Assert.Equal(1, initialBans.RerollsRemaining);
+            Assert.True(BoardStateHelper.IsDraftPending(battle));
+
+            var rerollRes = battle.InvokeStrategy(Match3Keys.BattlePrepRerollBansActive);
+            Assert.Equal("ok", rerollRes?.ToString());
+            var rerolledBans = battle.GetData(Match3Keys.BattleThemeBansKey);
+            Assert.Equal(0, rerolledBans.RerollsRemaining);
+            Assert.True(rerolledBans.IsThemeActive("silver_order"));
+
+            // Second reroll must fail
+            var reroll2 = battle.InvokeStrategy(Match3Keys.BattlePrepRerollBansActive);
+            Assert.Contains("no_ban_rerolls_left", reroll2?.ToString() ?? string.Empty);
+
+            // Confirm Prep -> closes Prep & opens Level 1 starting draft
+            battle.InvokeStrategy(Match3Keys.BattlePrepConfirmActive);
+            Assert.False(battle.GetData(Match3Keys.BattleThemeBansKey).PrepOpen);
+            var openingChoices = battle.GetData(Match3Keys.AugmentsPendingChoicesKey).Items;
+            Assert.Equal(3, openingChoices.Length);
+            battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(openingChoices[0])));
+            Assert.Empty(battle.GetData(Match3Keys.AugmentsPendingChoicesKey).Items);
+
+            // Kill 2 Elites -> spawns XP crystals (2x20 = 40 XP >= 38 XP Lv.1->2!) + Gold coins!
+            var elite1 = new BattleEnemyState { Id = 501, Kind = BattleEnemyKind.Golem, Hp = 10, MaxHp = 10, PosX = 2.5f, PosY = 0f, Speed = 0f, IsElite = true };
+            var elite2 = new BattleEnemyState { Id = 502, Kind = BattleEnemyKind.Banshee, Hp = 10, MaxHp = 10, PosX = -2.5f, PosY = 0f, Speed = 0f, IsElite = true };
+            var anchor = new BattleEnemyState { Id = 503, Kind = BattleEnemyKind.Golem, Hp = 99999, MaxHp = 99999, PosX = 5.8f, PosY = 0f, Speed = 0f, IsElite = true };
+            elite1.SyncDistance();
+            elite2.SyncDistance();
+            anchor.SyncDistance();
+            battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([elite1, elite2, anchor]));
+            var goldBefore = battle.GetData<int>(Match3Keys.BattleGold);
+
+            // Dispatch a board score increment to slay both weak Elites
+            board.SetData(Match3Keys.BoardCombo, 1);
+            board.SetData(Match3Keys.BoardLastClearCount, 4);
+            board.SetData(Match3Keys.BoardLastClearedColors, "0,4,0,0,0");
+            board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + 250);
+            host.DriveFrame(0.05);
+
+            // Drops should exist on the plaza right after kill (during scatter burst)
+            var dropsAfterKill = BattleRules.DeserializeDrops(battle.GetData<string>(Match3Keys.BattleDropsJson));
+            Assert.True(dropsAfterKill.Count >= 4, $"Expected >= 4 XP+Gold drops from 2 Elites, got {dropsAfterKill.Count}.");
+
+            // Drive simulation frames so drops scatter and magnetically fly into Sanctum (0,0) -> triggers Level 2 Draft!
+            for (var f = 0; f < 30; f++)
+                host.DriveFrame(0.08);
+
+            Assert.True(battle.GetData<int>(Match3Keys.BattleLevel) >= 2, "Magnetized XP crystals must trigger Level 2!");
+            Assert.True(battle.GetData<int>(Match3Keys.BattleGold) > goldBefore, "Magnetized Gold coins must increment BattleGold!");
+            Assert.True(battle.GetData<int>(Match3Keys.BattleXpPickupSeq) > 0);
+            Assert.True(battle.GetData<int>(Match3Keys.BattleGoldPickupSeq) > 0);
+            Assert.True(battle.GetData<int>(Match3Keys.BattleLevelUpSeq) > 0);
+            Assert.NotEmpty(battle.GetData(Match3Keys.AugmentsPendingChoicesKey).Items);
+
+            // Verify Named Talent Page Shop purchase grants the exact talent immediately
+            var pending = battle.GetData(Match3Keys.AugmentsPendingChoicesKey).Items;
+            battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(pending[0])));
+            battle.SetData(Match3Keys.BattleGold, 500);
+            battle.SetData(Match3Keys.BattleShopOpen, true);
+            battle.SetData(Match3Keys.BattleShopFreeRerolls, 1);
+            battle.InvokeStrategy(Match3Keys.ShopRerollActive);
+
+            var offers = battle.GetData(Match3Keys.BattleShopOffersKey).Items;
+            var pageIdx = -1;
+            for (var i = 0; i < offers.Length; i++)
+            {
+                if (offers[i].Kind == ShopOfferKind.TalentPage)
+                {
+                    pageIdx = i;
+                    break;
+                }
+            }
+            Assert.True(pageIdx >= 0, "Black Market Shop must stock Named Talent Pages.");
+            boughtId = offers[pageIdx].ItemId;
+            var buyRes = battle.InvokeStrategy(Match3Keys.ShopBuyActive, JsonSerializer.Serialize(new ShopBuyRequest(pageIdx)));
+            Assert.Equal("\"ok\"", buyRes?.ToString());
+            Assert.Contains(boughtId, battle.GetData(Match3Keys.AugmentsOwnedKey).Items);
+
+            // Verify cold-reload Save/Load round-trip of ThemeBanState, XP, Level, and Named Talent Page offers!
+            savedBans = battle.GetData(Match3Keys.BattleThemeBansKey);
+            savedLevel = battle.GetData<int>(Match3Keys.BattleLevel);
+            savedXp = battle.GetData<int>(Match3Keys.BattleXp);
+            host.Context.Persistence.Save.RequestSaveGame("talent_xp_slot");
+            host.DriveFrame(0.016);
+        }
+
+        using (var reloaded = Match3SessionIntegrationTests.CreateMatch3Host(includeBattle: true, fs: fs))
+        {
+            reloaded.Context.Persistence.Save.RequestLoadGame("talent_xp_slot");
+            reloaded.DriveFrame(0.016);
+
+            var reloadedBattle = reloaded.Runtime.SessionManager.ForegroundSession!.FindByName(Match3Keys.BattleEntityName)!;
+            Assert.Equal(savedBans, reloadedBattle.GetData(Match3Keys.BattleThemeBansKey));
+            Assert.Equal(savedLevel, reloadedBattle.GetData<int>(Match3Keys.BattleLevel));
+            Assert.Equal(savedXp, reloadedBattle.GetData<int>(Match3Keys.BattleXp));
+            Assert.Contains(boughtId, reloadedBattle.GetData(Match3Keys.AugmentsOwnedKey).Items);
+        }
+    }
+}

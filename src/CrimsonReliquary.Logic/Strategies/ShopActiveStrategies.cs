@@ -148,6 +148,20 @@ public sealed class ShopBuyActiveStrategy : ActiveStrategyJsonBase<ShopBuyReques
                 }
                 break;
 
+            case ShopOfferKind.TalentPage:
+                var talentDef = TalentCatalog.FindNode(offer.ItemId);
+                if (talentDef is null)
+                    return ActiveStrategyResults.Err("unknown_talent");
+                var currentOwned = entity.TryGetData(Match3Keys.AugmentsOwnedKey, out var curOwnedList) && !curOwnedList.Items.IsDefault
+                    ? curOwnedList.Items
+                    : [];
+                if (currentOwned.Contains(talentDef.Id))
+                    return ActiveStrategyResults.Err("talent_already_owned");
+                if (talentDef.PrerequisiteId is not null && !currentOwned.Contains(talentDef.PrerequisiteId))
+                    return ActiveStrategyResults.Err("talent_prerequisite_missing");
+                BattleControllerStrategy.GrantTalent(entity, ctx, talentDef.Id);
+                break;
+
             case ShopOfferKind.AugmentScroll:
                 entity.SetData(Match3Keys.BattleScrollsBought, (entity.TryGetData<int>(Match3Keys.BattleScrollsBought, out var scrolls) ? scrolls : 0) + 1);
                 entity.SetData(Match3Keys.BattleStageScrollBought, true);

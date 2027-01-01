@@ -188,57 +188,6 @@ public static class Match3Loc
         ["victory.replay"] = ("再来一局", "Play Again")
     };
 
-    private static readonly Dictionary<string, (string NameZh, string DescZh, string? BadgeZh)> _augmentsZh = new(StringComparer.Ordinal)
-    {
-        ["sharp_blade"] = ("锐利魔刃", "所有三消攻击的基础伤害提升 25%。\n（最多叠加 3 次）", null),
-        ["combo_mastery_1"] = ("连击精通 I", "每次连锁反应（2+ 连击）额外提供 +22% 伤害。解锁【连击链】。", "连击 I"),
-        ["bomb_mastery_1"] = ("爆破专精 I", "特殊砖块（射线、炸弹、彩球）造成的伤害提升 +35%。解锁【爆破链】。", "爆破 I"),
-        ["frost_aura_1"] = ("寒霜光环 I", "所有逼近的敌人移动速度永久降低 18%。解锁【控场链】。", "控场 I"),
-        ["lucky_crit"] = ("奥术精准 I", "每次攻击有 20% 概率暴击，造成 1.65× 伤害。解锁【暴击链】。", "暴击 I"),
-        ["swift_board"] = ("迅捷落子 I", "交换、消除与下落动画速度加快 22%。解锁【节奏链】。", "节奏 I"),
-        ["cd_haste"] = ("海克斯急速", "所有主动技能的冷却时间缩短 22%。（最多叠加 2 次）", null),
-        ["heavy_knockback"] = ("重击震退 II", "单次伤害达到 75 时，将最前方的敌人击退 0.85 格。", "控场 II"),
-        ["color_red_fury"] = ("红宝石狂热", "消除红宝石时，本次攻击伤害额外提升 +45%！", null),
-        ["color_blue_charge"] = ("蓝宝石导能", "每消除 1 颗蓝宝石，所有主动技能冷却缩短 0.35 秒。", null),
-        ["bomb_2x2"] = ("方块爆破 II", "任意 2×2 同色方块也能直接合成 3×3 炸弹！解锁【巨型炸弹】。", "爆破 II"),
-        ["combo_frost_nova"] = ("寒冰连锁 II", "达成 3 次连击时冻结全场敌人 1.8 秒！\n解锁【时间膨胀】。", "连击 II"),
-        ["natural_special_1"] = ("天降奇兵 I", "重力补落的新宝石有 5.5% 概率天生为特殊砖块。解锁【棱镜链】。", "棱镜 I"),
-        ["dual_cross_line"] = ("双生十字射线 II", "横消与竖消射线升级为同时清除整行 + 整列的十字激光！", "棱镜 II"),
-        ["crit_overload"] = ("暴击过载 II", "暴击率额外 +18%，且暴击倍率提升至 2.15×！", "暴击 II"),
-        ["color_reduce_4"] = ("色彩精简", "棋盘宝石颜色从 5 色减少至 4 色（4 色下 3+ 连击/四消仍触发全队爆发与血镰亲和）！", null),
-        ["greedy_overflow"] = ("贪婪溢伤", "击杀敌人后穿透到下一名敌人的溢出伤害额外放大 +35%！", null),
-        ["last_stand"] = ("绝境反击", "每局限 1 次：敌人首次触碰主角时不致死，而是将全体敌人震退回半场！", null),
-        ["color_green_convert"] = ("翡翠共振", "消除绿翡翠时，随机将场上 1 颗普通宝石染成数量最多的颜色。", null),
-        ["overkill_detonate"] = ("过载收割", "击杀敌人时有 55% 概率在棋盘随机锻造 1 颗射线特殊砖块（每回合最多 1 次）。", null),
-        ["active_pinpoint_bomb"] = ("【主动】定点爆破", "点击棋盘任意宝石，立刻引爆 3×3（巨型核芯为 5×5）范围！冷却 10 秒", null),
-        ["active_shockwave"] = ("【主动】斥力冲击波", "立刻将所有敌人击退 3.5 格并短暂冻结！冷却 14 秒", "控场 II"),
-        ["board_expand_9"] = ("巨型棋盘 I (9×9)", "棋盘实时扩展至 9×9，解锁更高连击与特殊块！解锁【10×10】。", "棋盘 I"),
-        ["board_expand_10"] = ("超级棋盘 II (10×10)", "棋盘实时扩展至 10×10 超大宝石矩阵！", "棋盘 II"),
-        ["bomb_mega_5x5"] = ("热核爆破 III", "所有炸弹范围扩大为 5×5 巨型爆破，且特殊块伤害额外 +35%！", "爆破 III"),
-        ["combo_time_dilation"] = ("时空连锁 III", "棋盘处于消除或下落动画期间，右侧敌人时间流速降低 75%！", "连击 III"),
-        ["alchemy_color_bomb"] = ("炼金棱镜 III", "彩虹炸弹消除目标颜色时，每颗同色宝石都会触发 3×3 连环爆破！", "棱镜 III"),
-        ["free_swap"] = ("自由换位 II", "允许任意相邻两格自由换位，即使未构成三消也不会回弹！", "节奏 II"),
-        ["color_bomb_factory"] = ("彩球工厂", "每完成 5 次有效消除回合，自动在棋盘上锻造 1 颗彩虹炸弹！", null),
-        ["active_cross_laser"] = ("【主动】轨道十字炮", "点击棋盘任意宝石，发射十字激光清空整行 + 整列！冷却 12 秒", null),
-        ["active_prism_forge"] = ("【主动】棱彩点化", "点击棋盘任意宝石，立刻将其转化为彩虹炸弹！冷却 15 秒", null),
-        ["active_time_freeze"] = ("【主动】静滞力场", "冻结所有敌人 5.5 秒，期间所有三消伤害 +40%！冷却 18 秒", null),
-        ["star_meteor"] = ("星界陨石", "每累计造成 900 点伤害，召唤陨石对全场敌人造成 180 点 AOE 伤害！", null),
-        ["combo_perpetual"] = ("连锁永动 II", "每次达成 4+ 连击时，自动在棋盘随机锻造 1 颗特殊砖块（每回合 1 次）！", "连击 II"),
-        ["active_chaos_shuffle"] = ("【主动】混沌重铸", "立刻重洗整个棋盘，并随机锻造 3 颗特殊砖块！冷却 16 秒", null),
-        ["fate_dice"] = ("命运骰子", "每次海克斯抉择时，每个槽位的独立刷新次数 +1！（最多叠加 2 次）", null),
-        ["topaz_gold"] = ("黄玉淘金", "每次消除黄玉宝石的连击层额外获得 +2 金币（每关上限 20 金币）！", null),
-        ["merc_arsenal"] = ("圣银军械", "所有雇佣的哥特佣兵伤害 +40%，攻击速度 +25%！（最多叠加 2 次）", null),
-        ["black_market_vip"] = ("黑市贵宾", "血月黑市商店全场商品价格永久享 8 折优惠！", null),
-        ["four_choices"] = ("四选一圣典", "之后所有海克斯抉择从 3 选 1 永久升级为 4 选 1！", null),
-        ["compound_chalice"] = ("复利圣杯", "战后金币利息上限从 +5 提升至 +12！", null),
-        ["blood_loan"] = ("血月横财", "立刻获得 +45 金币，且全局武器伤害永久 +15%！", null),
-        ["merc_commander"] = ("军团统帅", "佣兵同时部署上限 +2（最多 5 名佣兵共同作战）！", null),
-        ["master_smith"] = ("天才铁匠", "所有武器只需升至 Lv.3 即可提前在黑市进化为超级武器！", null),
-        ["blood_prophet"] = ("血月预言家", "海克斯单槽刷新保底不降稀有度，且每次进入黑市赠送 2 次免费刷新！", null),
-        ["god_longinus"] = ("【神兵】朗基努斯圣枪", "棱彩独有神兵：每完成 3 次三消，\n发射贯穿整片战场的弑神圣光矛！", null),
-        ["god_eclipse_watch"] = ("【神兵】血月日食怀表", "棱彩独有神兵：全体敌人永久减速 18%，每 14 秒触发 1.45 秒血月时停与冲击波！", null)
-    };
-
     private static readonly Dictionary<string, (string NameZh, string DescZh)> _arsenalZh = new(StringComparer.Ordinal)
     {
         ["silver_crossbow"] = ("猎魔银弩", "双发银弩穿透最近两敌 • 进化配【银箭袋】"),
@@ -376,16 +325,25 @@ public static class Match3Loc
         _ => Tr(lang, "rarity.silver")
     };
 
-    /// <summary>Gets localized (Name, Description, ChainBadge) for an augment.</summary>
+    /// <summary>Gets localized (Name, Description, ChainBadge) for a Talent / Augment node.</summary>
     public static (string Name, string Description, string? ChainBadge) TrAugment(string lang, AugmentDefinition def)
     {
         ArgumentNullException.ThrowIfNull(def);
-        if (string.Equals(lang, LangEn, StringComparison.OrdinalIgnoreCase))
-            return (def.Name, def.Description, def.ChainBadge);
+        var node = TalentCatalog.FindNode(def.Id);
+        if (node is not null)
+        {
+            var theme = TalentCatalog.FindTheme(node.ThemeId);
+            if (string.Equals(lang, LangEn, StringComparison.OrdinalIgnoreCase))
+            {
+                var badgeEn = theme is not null ? $"{theme.NameEn.ToUpperInvariant()} · {node.TierBadgeEn}" : node.TierBadgeEn;
+                return (node.NameEn, node.DescEn, badgeEn);
+            }
 
-        return _augmentsZh.TryGetValue(def.Id, out var zh)
-            ? (zh.NameZh, zh.DescZh, zh.BadgeZh)
-            : (def.Name, def.Description, def.ChainBadge);
+            var badgeZh = theme is not null ? $"{theme.NameZh} · {node.TierBadgeZh}" : node.TierBadgeZh;
+            return (node.NameZh, node.DescZh, badgeZh);
+        }
+
+        return (def.Name, def.Description, def.ChainBadge);
     }
 
     private static Font? _bundledUiFont;

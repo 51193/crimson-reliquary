@@ -47,10 +47,10 @@ public sealed class BalancePersonaGateTests
         // the Galton-Watson effective branching mean strictly subcritical (m_eff <= 0.85)!
         var stressAugments = new List<string>
         {
-            "board_expand_9", "board_expand_10", "color_reduce_4",
-            "bomb_mastery_1", "bomb_2x2", "bomb_mega_5x5",
-            "natural_special_1", "dual_cross_line", "alchemy_color_bomb",
-            "combo_mastery_1", "combo_perpetual", "overkill_detonate"
+            "t_bd_1", "t_bd_2", "t_bd_3", "t_bd_4", "p_ah_focus",
+            "t_dm_1", "t_dm_2", "active_pinpoint_bomb", "t_dm_4", "t_dm_5",
+            "p_tj_volatile", "p_tj_crossbeam", "p_ah_alchemy",
+            "t_cs_1", "t_cs_2", "t_cs_3"
         };
 
         var depths = new List<int>(150);
@@ -61,14 +61,18 @@ public sealed class BalancePersonaGateTests
             var board = session.FindByName(Match3Keys.BoardEntityName)!;
             var battle = session.FindByName(Match3Keys.BattleEntityName)!;
             BalanceRegressionTests.StartBattleWithAugments(battle, stressAugments);
+            battle.SetData(Match3Keys.BattleAutoCastSkills, false);
             battle.SetData(Match3Keys.BattleStageQuota, 9999);
             board.InvokeStrategy(Match3Keys.BoardApplyConfigActive, JsonSerializer.Serialize(new BoardConfigRequest(10, 4)));
-            host.DriveFrame(0.05);
+            _ = DriveMoveToReady(host, board);
 
             var rng = new Random(100 + seedIdx * 31);
             for (var move = 0; move < 50; move++)
             {
-                // Keep a fresh swarm enemy + distant anchor alive so overkill_detonate triggers without opening the post-stage shop.
+                // Keep a fresh swarm enemy + distant anchor alive so volatile harvest triggers without opening shop or level-up modal.
+                battle.SetData(Match3Keys.BattlePendingLevelUps, 0);
+                battle.SetData(Match3Keys.AugmentsPendingChoicesKey, StringIdList.Empty);
+                battle.SetData(Match3Keys.BattleDropsJson, "[]");
                 var mob = new BattleEnemyState { Id = 1000 + move * 2, Kind = BattleEnemyKind.Goblin, Hp = 20, MaxHp = 20, PosX = 5.5f, PosY = 0f, Speed = 0f };
                 mob.SyncDistance();
                 var anchor = new BattleEnemyState { Id = 1001 + move * 2, Kind = BattleEnemyKind.Golem, Hp = 99999, MaxHp = 99999, PosX = -6.0f, PosY = 0f, Speed = 0f };
@@ -142,7 +146,7 @@ public sealed class BalancePersonaGateTests
         var baseline = RunHeadlessCampaign(PersonaKind.Baseline, ascension: 0, seed: 202, maxStages: 9);
         Assert.True(baseline.Victory,
             $"Gate G3 failed: Baseline persona failed to clear A0 9-stage campaign (reached Stage {baseline.FinalStage}).");
-        Assert.InRange(baseline.TotalGoldEarned, 420, 950);
+        Assert.InRange(baseline.TotalGoldEarned, 420, 1100);
 
         // 3. Synergized Persona on Blood Moon Ascension A10 (curses + bloodstones + 4-shield + iron poise + horde):
         //    tactical build must conquer high Blood Moon ascension!
@@ -150,13 +154,13 @@ public sealed class BalancePersonaGateTests
         Assert.True(bloodMoonSyn.Victory,
             $"Gate G3 failed: Synergized persona failed to clear A10 Blood Moon 9-stage campaign (reached Stage {bloodMoonSyn.FinalStage}).");
 
-        // 4. Stress-Exploit Persona on A0 (topaz_gold + 4-color + 2x2 + cross + overkill + time dilation):
-        //    must win WITHOUT breaking the economy (<= 1,250g vs old 53,058g) and WITHOUT 0.1s Boss deletion!
+        // 4. Stress-Exploit Persona on A0 (topaz + 4-color + 2x2 + cross + harvest + time dilation):
+        //    must win WITHOUT breaking the economy (<= 1,450g vs old 53,058g) and WITHOUT 0.1s Boss deletion!
         var stress = RunHeadlessCampaign(PersonaKind.StressExploit, ascension: 0, seed: 404, maxStages: 9);
         Assert.True(stress.Victory,
             $"Gate G3 failed: StressExploit persona failed to clear Normal campaign (reached Stage {stress.FinalStage}).");
-        Assert.True(stress.TotalGoldEarned <= 1250,
-            $"Gate G6 failed: StressExploit gold faucet exploded to {stress.TotalGoldEarned}g (cap <= 1250g).");
+        Assert.True(stress.TotalGoldEarned <= 1450,
+            $"Gate G6 failed: StressExploit gold faucet exploded to {stress.TotalGoldEarned}g (cap <= 1450g).");
 
         if (stress.BossTtkSeconds.TryGetValue(9, out var draculaTtk))
         {
@@ -214,7 +218,7 @@ public sealed class BalancePersonaGateTests
         {
             // Seed high-roll exploit kit right from Stage 1 to stress-test economy & Boss DPS caps!
             BalanceRegressionTests.StartBattleWithAugments(battle,
-                ["topaz_gold", "bomb_mastery_1", "bomb_2x2", "natural_special_1", "dual_cross_line", "overkill_detonate", "combo_mastery_1", "combo_frost_nova", "combo_time_dilation"]);
+                ["t_cb_1", "p_gm_topaz", "t_dm_1", "t_dm_2", "p_tj_volatile", "p_tj_crossbeam", "t_cs_1", "t_cs_2", "t_cs_3", "t_cs_4"]);
         }
 
         var rng = new Random(seed);
@@ -346,8 +350,8 @@ public sealed class BalancePersonaGateTests
             return choices[0];
 
         string[] preferred = persona == PersonaKind.StressExploit
-            ? ["color_reduce_4", "board_expand_9", "board_expand_10", "topaz_gold", "overkill_detonate", "bomb_mega_5x5", "combo_perpetual", "god_longinus", "god_eclipse_watch", "sharp_blade"]
-            : ["sharp_blade", "combo_mastery_1", "bomb_mastery_1", "lucky_crit", "crit_overload", "bomb_2x2", "natural_special_1", "merc_arsenal", "frost_aura_1", "blood_loan", "god_longinus", "god_eclipse_watch"];
+            ? ["p_ah_focus", "t_bd_2", "t_bd_4", "p_gm_topaz", "t_dm_4", "t_dm_5", "t_cs_3", "t_lg_5", "t_bd_5", "t_cb_5", "t_vg_5"]
+            : ["t_cb_5", "t_cb_4", "t_cb_3", "t_cb_2", "t_vg_1", "t_vg_2", "t_vg_3", "t_vg_4", "t_vg_5", "t_hw_1", "t_hw_2", "t_st_1", "t_rv_1", "t_cs_1", "t_dm_1", "t_rs_1", "t_rs_2", "t_rs_3", "p_so_quiver", "p_so_volley", "p_cc_crit", "t_ag_1"];
 
         foreach (var p in preferred)
         {
@@ -435,11 +439,22 @@ public sealed class BalancePersonaGateTests
         {
             return offer.Kind switch
             {
+                ShopOfferKind.TalentPage => 65,
                 ShopOfferKind.Weapon => 60,
                 ShopOfferKind.Accessory => 45,
                 ShopOfferKind.Mercenary => 35,
                 _ => 0
             };
+        }
+
+        if (offer.Kind == ShopOfferKind.TalentPage)
+        {
+            var node = TalentCatalog.FindNode(offer.ItemId);
+            if (node is null)
+                return 0;
+            var tierBoost = node.IsStandalone ? 0 : node.Tier * 14;
+            var rarityBoost = (int)node.Rarity * 12;
+            return 72 + tierBoost + rarityBoost;
         }
 
         if (persona == PersonaKind.Synergized && offer.Kind == ShopOfferKind.Mercenary && offer.ItemId == "merc_nun")

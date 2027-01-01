@@ -277,6 +277,9 @@ public static class BoardStateHelper
         if (battle.TryGetData<bool>(Match3Keys.BattleShopOpen, out var shopOpen) && shopOpen)
             return true;
 
+        if (battle.TryGetData(Match3Keys.BattleThemeBansKey, out var bans) && bans.PrepOpen)
+            return true;
+
         return battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var pending)
             && !pending.Items.IsDefaultOrEmpty;
     }

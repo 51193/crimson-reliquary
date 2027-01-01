@@ -34,6 +34,9 @@ public static class Match3Keys
     public const string BattleTogglePauseActive = "match3.battle.toggle_pause";
     public const string BattleToggleAutoCastActive = "match3.battle.toggle_auto_cast";
     public const string BattleEnterEndlessActive = "match3.battle.enter_endless";
+    public const string BattleOpenPrepActive = "match3.prep.open";
+    public const string BattlePrepRerollBansActive = "match3.prep.reroll_bans";
+    public const string BattlePrepConfirmActive = "match3.prep.confirm";
     public const string AugmentPickActive = "match3.augment.pick";
     public const string AugmentRerollActive = "match3.augment.reroll";
     public const string AugmentCastSkillActive = "match3.augment.cast_skill";
@@ -202,6 +205,18 @@ public static class Match3Keys
     public const string BattleDailyModifierId = "battle.daily_modifier_id";
     public const string BattleLastFeatId = "battle.last_feat_id";
     public const string BattleFeatSeq = "battle.feat_seq";
+
+    // XP & Gold physical drop magnet + level-up + Theme Ban Table keys (persisted on 'battle')
+    public const string BattleXp = "battle.xp";
+    public const string BattleXpToNext = "battle.xp_to_next";
+    public const string BattleLevel = "battle.level";
+    public const string BattlePendingLevelUps = "battle.pending_level_ups";
+    public const string BattleXpPickupSeq = "battle.xp_pickup_seq";
+    public const string BattleGoldPickupSeq = "battle.gold_pickup_seq";
+    public const string BattleLevelUpSeq = "battle.level_up_seq";
+    public const string BattleNextDropId = "battle.next_drop_id";
+    public const string BattleDropsJson = "battle.drops_json";
+    public static readonly DataKey<ThemeBanState> BattleThemeBansKey = new("battle.theme_bans");
 
     // Hextech-style 3-choose-1 (or 4-choose-1) augment & active skill keys (persisted on 'battle')
     public static readonly DataKey<StringIdList> AugmentsOwnedKey = new("augment.owned");
