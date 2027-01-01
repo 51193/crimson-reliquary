@@ -124,7 +124,7 @@ public static class TalentCatalog
         new("consecrated_pyre", ThemeCategory.Core,
             "Consecrated Pyre", "祝圣烈焰",
             "Holy Water AoE & Arcane Demolition", "祝圣圣水与秘法爆破",
-            "#52d48a", "ui_shop_holywater.png"),
+            "#44b478", "ui_shop_holywater.png"),
 
         new("crimson_covenant", ThemeCategory.Core,
             "Crimson Covenant", "猩红血契",
@@ -149,7 +149,7 @@ public static class TalentCatalog
         new("plague_apotheca", ThemeCategory.Core,
             "Plague Apotheca", "瘟疫秘药",
             "Plague Censer, Toxic Blight & Alchemy", "瘟疫香炉、剧毒灼蚀与蚀骨炼金",
-            "#48d868", "ui_shop_holywater.png"),
+            "#46a66a", "ui_shop_holywater.png"),
 
         new("spectral_choir", ThemeCategory.Core,
             "Spectral Choir", "幽冥唱诗",
