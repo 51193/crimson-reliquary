@@ -52,6 +52,7 @@ public partial class BattleArenaRenderer : Node
     private float _heroRecoilVelX;
     private float _heroRecoilVelY;
     private float _heroAttackGlow;
+    private float _sanctumShieldFlash;
     private float _heroFiringStanceTimer;
     private float _heroFacingLockTimer;
     private float _heroTurnCooldown;
@@ -224,6 +225,15 @@ public partial class BattleArenaRenderer : Node
         }
 
         UpdateFloatingDamagePopups(dt);
+        if (_sanctumShieldFlash > 0f)
+            _sanctumShieldFlash = MathF.Max(0f, _sanctumShieldFlash - dt * 2.2f);
+        if (_stageHandles?.SanctumWhiteDomeMaterial is { } domeMat)
+        {
+            var idlePulse = 0.88f + 0.12f * MathF.Sin(_elapsed * 2.6f);
+            var flashColor = new Color(0.95f, 0.98f, 1.0f, 0.56f).Lerp(new Color(1.0f, 0.36f, 0.40f, 0.88f), _sanctumShieldFlash);
+            domeMat.SetShaderParameter("rim_color", flashColor);
+            domeMat.SetShaderParameter("pulse", idlePulse + _sanctumShieldFlash * 0.95f);
+        }
 
         if (sanctumHitSeq > _lastSanctumHitSeq)
         {
@@ -231,6 +241,7 @@ public partial class BattleArenaRenderer : Node
             var wardPos = new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.22f);
             SpawnShockRing(wardPos, new Color(0.55f, 0.85f, 1.0f), maxScale: 6.2f, lifetime: 0.36f);
             SpawnTimedParticleBurst(wardPos, Colors.White, new Color(0.45f, 0.80f, 1.0f), amount: 22, speed: 4.0f);
+            _sanctumShieldFlash = 1.0f;
             Match3AudioManager.Play(Match3Sfx.SanctumHit);
         }
         else if (sanctumHitSeq < _lastSanctumHitSeq)

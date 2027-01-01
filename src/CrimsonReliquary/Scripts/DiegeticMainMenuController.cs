@@ -1840,7 +1840,7 @@ public partial class DiegeticMainMenuController : Node
             var active = string.Equals(cls.Id, _selectedClassId, StringComparison.Ordinal);
             var label = isEn ? cls.NameEn : cls.NameZh;
             _classButtons[i].Text = Match3Loc.FormatForPlatform(active ? $"✦ {label}" : label);
-            _classButtons[i].Modulate = active ? GothicUiTheme.BrightGold : new Color(0.76f, 0.72f, 0.78f, 0.88f);
+            _classButtons[i].AddThemeColorOverride("font_color", active ? GothicUiTheme.BrightGold : GothicUiTheme.ParchmentIvory);
         }
 
         var selected = StarterClassCatalog.Resolve(_selectedClassId);
@@ -1848,7 +1848,7 @@ public partial class DiegeticMainMenuController : Node
         if (_dailyMode)
         {
             _dailyToggleBtn.Text = Match3Loc.FormatForPlatform(string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.daily.on"), daily.DateKey[5..]));
-            _dailyToggleBtn.Modulate = new Color(1.0f, 0.62f, 0.42f);
+            _dailyToggleBtn.AddThemeColorOverride("font_color", new Color(1.0f, 0.76f, 0.42f));
             var mName = isEn ? daily.Modifier.NameEn : daily.Modifier.NameZh;
             var mDesc = isEn ? daily.Modifier.DescEn : daily.Modifier.DescZh;
             _classDescLabel.Text = Match3Loc.FormatForPlatform($"DAILY [{mName}] {mDesc}");
@@ -1857,7 +1857,7 @@ public partial class DiegeticMainMenuController : Node
         else
         {
             _dailyToggleBtn.Text = Match3Loc.Tr(_lang, "menu.daily.off");
-            _dailyToggleBtn.Modulate = new Color(0.78f, 0.76f, 0.82f, 0.88f);
+            _dailyToggleBtn.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
             _classDescLabel.Text = Match3Loc.FormatForPlatform(isEn ? selected.DescEn : selected.DescZh);
             _classDescLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
         }

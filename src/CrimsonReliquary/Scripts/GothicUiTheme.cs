@@ -56,8 +56,10 @@ public static class GothicUiTheme
         theme.SetColor("font_hover_color", "Button", BrightGold);
         theme.SetColor("font_pressed_color", "Button", Colors.White);
         theme.SetColor("font_disabled_color", "Button", new Color(0.45f, 0.45f, 0.52f));
-        theme.SetColor("font_outline_color", "Button", new Color(0.02f, 0.02f, 0.05f, 0.85f));
-        theme.SetConstant("outline_size", "Button", 2);
+        theme.SetColor("font_focus_color", "Button", ParchmentIvory);
+        theme.SetColor("font_hover_pressed_color", "Button", BrightGold);
+        theme.SetColor("font_outline_color", "Button", new Color(0.02f, 0.02f, 0.05f, 0.92f));
+        theme.SetConstant("outline_size", "Button", OS.HasFeature("web") ? 0 : 1);
 
         // Warm parchment labels with subtle dark drop-shadow for crisp contrast.
         theme.SetColor("font_color", "Label", ParchmentIvory);
@@ -149,28 +151,32 @@ public static class GothicUiTheme
         };
     }
 
-    /// <summary>Applies sculpted dark-forged Gothic secondary styling for reroll and utility buttons.</summary>
+    /// <summary>Applies high-contrast dark-obsidian Gothic secondary styling immune to WebGL2 texture washout.</summary>
     public static void ApplyGhostSecondaryButton(Button btn, Color accentBorder)
     {
         ArgumentNullException.ThrowIfNull(btn);
-        var tintNorm = new Color(
-            0.78f + accentBorder.R * 0.22f,
-            0.78f + accentBorder.G * 0.22f,
-            0.78f + accentBorder.B * 0.22f,
-            0.94f);
-        var tintHover = new Color(1.0f, 0.96f, 0.88f, 1.0f);
-        var tintDis = new Color(0.54f, 0.52f, 0.58f, 0.65f);
-        btn.AddThemeStyleboxOverride("normal", CreateTexturedButtonStyle(
-            "ui_btn_ghost.png", tintNorm, new Color(0.055f, 0.048f, 0.080f, 0.86f), accentBorder, padH: 14, padV: 4));
-        btn.AddThemeStyleboxOverride("hover", CreateTexturedButtonStyle(
-            "ui_btn_ghost.png", tintHover, new Color(0.12f, 0.095f, 0.16f, 0.96f), BrightGold, padH: 14, padV: 4));
-        btn.AddThemeStyleboxOverride("pressed", CreateTexturedButtonStyle(
-            "ui_btn_ghost.png", new Color(0.84f, 0.78f, 0.68f, 1.0f), new Color(0.17f, 0.12f, 0.22f, 0.98f), accentBorder, padH: 14, padV: 4));
-        btn.AddThemeStyleboxOverride("disabled", CreateTexturedButtonStyle(
-            "ui_btn_ghost.png", tintDis, new Color(0.035f, 0.035f, 0.055f, 0.56f), new Color(0.28f, 0.26f, 0.32f, 0.52f), padH: 14, padV: 4));
-        btn.AddThemeColorOverride("font_color", new Color(0.96f, 0.93f, 0.85f));
+        static StyleBoxFlat MakeFlat(Color bg, Color border, int bw = 1)
+        {
+            var sb = CreatePanelBox(bg, border, borderWidth: bw, cornerRadius: 4, shadowSize: 0);
+            sb.ContentMarginLeft = 10;
+            sb.ContentMarginRight = 10;
+            sb.ContentMarginTop = 4;
+            sb.ContentMarginBottom = 4;
+            return sb;
+        }
+
+        btn.AddThemeStyleboxOverride("normal", MakeFlat(new Color(0.075f, 0.052f, 0.095f, 0.96f), accentBorder));
+        btn.AddThemeStyleboxOverride("hover", MakeFlat(new Color(0.165f, 0.092f, 0.145f, 0.98f), BrightGold, 2));
+        btn.AddThemeStyleboxOverride("pressed", MakeFlat(new Color(0.24f, 0.085f, 0.135f, 1.0f), BrightGold, 2));
+        btn.AddThemeStyleboxOverride("focus", MakeFlat(new Color(0.105f, 0.068f, 0.125f, 0.97f), BrightGold, 1));
+        btn.AddThemeStyleboxOverride("disabled", MakeFlat(new Color(0.045f, 0.040f, 0.062f, 0.78f), new Color(0.30f, 0.28f, 0.34f, 0.65f)));
+        btn.AddThemeColorOverride("font_color", new Color(0.97f, 0.94f, 0.86f));
         btn.AddThemeColorOverride("font_hover_color", BrightGold);
-        btn.AddThemeColorOverride("font_disabled_color", new Color(0.52f, 0.50f, 0.56f));
+        btn.AddThemeColorOverride("font_focus_color", new Color(0.97f, 0.94f, 0.86f));
+        btn.AddThemeColorOverride("font_pressed_color", Colors.White);
+        btn.AddThemeColorOverride("font_hover_pressed_color", BrightGold);
+        btn.AddThemeColorOverride("font_disabled_color", new Color(0.54f, 0.52f, 0.58f));
+        btn.AddThemeConstantOverride("outline_size", 0);
     }
 
     /// <summary>Applies tier-distinct hammered-metal Gothic CTA button plates (Silver Steel / Gold Bronze / Iridescent Prismatic).</summary>

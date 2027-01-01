@@ -20,6 +20,7 @@ public static class GothicCharacterFactory
         public StandardMaterial3D? BrazierFloorPoolMaterial { get; set; }
         public StandardMaterial3D? SanctumWardMaterial { get; set; }
         public ShaderMaterial? SanctumRuneShader { get; set; }
+        public ShaderMaterial? SanctumWhiteDomeMaterial { get; set; }
         public StandardMaterial3D? DividerGemMaterial { get; set; }
     }
 
@@ -283,6 +284,68 @@ public static class GothicCharacterFactory
             root.AddChild(bastionSprite);
         }
 
+        // Luminous pale-white Sanctum Hitbox Shield Barrier at exact damage-contact radius (wardRadiusWorld)
+        var shieldRingMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.96f, 0.98f, 1.0f, 0.86f),
+            EmissionEnabled = true,
+            Emission = new Color(0.92f, 0.96f, 1.0f),
+            EmissionEnergyMultiplier = 1.15f,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            NoDepthTest = false
+        };
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "SanctumWhiteHitboxRing",
+            Mesh = new TorusMesh
+            {
+                InnerRadius = MathF.Max(0.05f, wardRadiusWorld - 0.042f),
+                OuterRadius = wardRadiusWorld + 0.020f,
+                Rings = 48,
+                RingSegments = 10
+            },
+            MaterialOverride = shieldRingMat,
+            Position = new Vector3(centerX, centerY, plazaZ + 0.075f),
+            RotationDegrees = new Vector3(90f, 0f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        var domeShader = new Shader
+        {
+            Code = @"
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_back;
+uniform vec4 rim_color : source_color = vec4(0.95, 0.98, 1.0, 0.52);
+uniform float pulse = 1.0;
+void fragment() {
+    float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+    float fresnel = pow(1.0 - ndv, 2.35);
+    float band = smoothstep(0.0, 0.35, 1.0 - ndv) * 0.14;
+    ALBEDO = rim_color.rgb;
+    ALPHA = clamp((fresnel * 0.62 + band) * rim_color.a * pulse, 0.0, 0.72);
+}
+"
+        };
+        var domeMat = new ShaderMaterial { Shader = domeShader };
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "SanctumWhiteForcefieldDome",
+            Mesh = new SphereMesh
+            {
+                Radius = wardRadiusWorld,
+                Height = wardRadiusWorld,
+                IsHemisphere = true,
+                RadialSegments = 36,
+                Rings = 16
+            },
+            MaterialOverride = domeMat,
+            Position = new Vector3(centerX, centerY, plazaZ + 0.05f),
+            RotationDegrees = new Vector3(90f, 0f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        handles.SanctumWhiteDomeMaterial = domeMat;
+
         // Restrained antique-gold arcane ward perimeter + rotating inlaid Gothic astronomical rune circle
         // (ZERO bright white-on-white glow soup drowning out defender silhouettes!)
         var wardVisualR = wardRadiusWorld * 1.98f;
@@ -346,7 +409,7 @@ public static class GothicCharacterFactory
         var root = new Node3D { Name = "VampireHunter" };
         // Rich molten antique-gold focal pedestal ring (NEVER blows out to white!) clearly elevating protagonist above mercenaries
         AddFigurinePedestal(root, radius: 0.44f, new Color(0.86f, 0.56f, 0.10f), isHero: true);
-        var sprite = CreateHd2DSprite("hero_hunter.png", pixelSize: 0.0072f, yOffset: 0.35f, seed: 0.17f, swayStrength: 0.42f, out var idleMat);
+        var sprite = CreateHd2DSprite("hero_hunter.png", pixelSize: 0.00238f, yOffset: 0.35f, seed: 0.17f, swayStrength: 0.42f, out var idleMat);
         sprite.SetInstanceShaderParameter("heraldry_tint", new Vector3(1.06f, 0.97f, 0.88f));
         sprite.SetInstanceShaderParameter("outline_color", new Vector3(0.96f, 0.76f, 0.28f));
         sprite.SetInstanceShaderParameter("outline_strength", 0.24f);
@@ -373,10 +436,10 @@ public static class GothicCharacterFactory
         ArgumentNullException.ThrowIfNull(state);
         var (idleFile, actionFile, pixelSize, yOffset, sway, muzzle, ringColor, heraldryTint) = state.Id switch
         {
-            "merc_paladin" => ("merc_paladin.png", "merc_paladin_action.png", 0.0040f, 0.25f, 0.26f, new Vector3(0.24f, 0.26f, 0.09f), new Color(1.0f, 0.36f, 0.02f), new Vector3(1.13f, 0.93f, 0.72f)),
-            "merc_crossbow" => ("merc_crossbow.png", "merc_crossbow_action.png", 0.0040f, 0.25f, 0.36f, new Vector3(0.26f, 0.26f, 0.09f), new Color(0.22f, 0.66f, 1.00f), new Vector3(0.98f, 1.12f, 1.32f)),
-            "merc_nun" => ("merc_nun.png", "merc_nun_action.png", 0.0039f, 0.25f, 0.50f, new Vector3(0.24f, 0.27f, 0.09f), new Color(0.10f, 0.76f, 0.34f), new Vector3(0.82f, 1.10f, 0.90f)),
-            _ => ("merc_whip.png", "merc_whip_action.png", 0.0044f, 0.25f, 0.42f, new Vector3(0.28f, 0.25f, 0.09f), new Color(0.88f, 0.18f, 0.26f), new Vector3(1.14f, 0.84f, 0.86f))
+            "merc_paladin" => ("merc_paladin.png", "merc_paladin_action.png", 0.00178f, 0.25f, 0.26f, new Vector3(0.24f, 0.26f, 0.09f), new Color(1.0f, 0.36f, 0.02f), new Vector3(1.13f, 0.93f, 0.72f)),
+            "merc_crossbow" => ("merc_crossbow.png", "merc_crossbow_action.png", 0.00178f, 0.25f, 0.36f, new Vector3(0.26f, 0.26f, 0.09f), new Color(0.22f, 0.66f, 1.00f), new Vector3(0.98f, 1.12f, 1.32f)),
+            "merc_nun" => ("merc_nun.png", "merc_nun_action.png", 0.00174f, 0.25f, 0.50f, new Vector3(0.24f, 0.27f, 0.09f), new Color(0.10f, 0.76f, 0.34f), new Vector3(0.82f, 1.10f, 0.90f)),
+            _ => ("merc_whip.png", "merc_whip_action.png", 0.00192f, 0.25f, 0.42f, new Vector3(0.28f, 0.25f, 0.09f), new Color(0.88f, 0.18f, 0.26f), new Vector3(1.14f, 0.84f, 0.86f))
         };
 
         var root = new Node3D { Name = $"Merc_{state.Id}_{index}" };
