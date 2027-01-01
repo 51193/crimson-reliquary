@@ -953,7 +953,7 @@ public partial class BattleArenaRenderer : Node
                 var flicker = 2.35f + 0.38f * MathF.Sin(_elapsed * 10.5f + i * 2.1f)
                             + 0.18f * MathF.Sin(_elapsed * 23.0f + i * 4.7f);
                 light.LightColor = torchColor;
-                var torchE = flicker * openFactor * (isCompat ? 0.64f : 1.0f);
+                var torchE = flicker * openFactor * (isCompat ? 0.85f : 1.0f);
                 light.LightEnergy = torchE;
                 light.Visible = torchE > 0.015f;
             }

@@ -1405,17 +1405,35 @@ public partial class DiegeticMainMenuController : Node
                     : (scrollsFocus
                         ? (keepInScrollFocus ? labelAlpha : 0f)
                         : (isHovered ? labelAlpha : 0f)));
-            if (art.Nameplate.GetParent() is Node3D plaquePivot)
-                plaquePivot.Visible = lblA > 0.06f;
+            if (art.FloatingPromptQuad is not null && GodotObject.IsInstanceValid(art.FloatingPromptQuad) && art.FloatingPromptMat is not null)
+            {
+                art.FloatingPromptQuad.Visible = lblA > 0.05f;
+                if (art.FloatingPromptQuad.Visible)
+                {
+                    // Gentle ethereal levitation & semi-transparent gold breathing shimmer (zero rigid frame, zero mismatched scaling!)
+                    var floatBob = MathF.Sin(_elapsed * 1.55f) * 0.085f;
+                    var breathe = 0.72f + 0.08f * MathF.Sin(_elapsed * 2.05f);
+                    var alpha = Mathf.Clamp((breathe + h * 0.24f) * lblA, 0f, 0.96f);
+                    art.FloatingPromptQuad.Position = art.FloatingPromptBasePos + new Vector3(0f, 0f, floatBob + h * 0.16f);
+                    art.FloatingPromptQuad.Scale = Vector3.One * (1f + h * 0.045f);
+                    var tint = new Color(1.0f, 0.95f, 0.84f, alpha).Lerp(new Color(1.0f, 0.98f, 0.90f, alpha), h);
+                    art.FloatingPromptMat.AlbedoColor = tint;
+                }
+            }
+            else if (art.Nameplate is not null && GodotObject.IsInstanceValid(art.Nameplate))
+            {
+                if (art.Nameplate.GetParent() is Node3D plaquePivot)
+                    plaquePivot.Visible = lblA > 0.06f;
 
-            var baseLblCol = isDisabled
-                ? new Color(0.76f, 0.70f, 0.62f, lblA * 0.88f)
-                : new Color(0.96f, 0.91f, 0.78f, lblA * 0.96f).Lerp(new Color(1.0f, 0.92f, 0.44f, lblA), h);
-            art.Nameplate.Modulate = baseLblCol;
-            var outCol = art.Nameplate.OutlineModulate;
-            outCol.A = lblA * 0.96f;
-            art.Nameplate.OutlineModulate = outCol;
-            art.Nameplate.Scale = Vector3.One * (1f + h * 0.09f);
+                var baseLblCol = isDisabled
+                    ? new Color(0.76f, 0.70f, 0.62f, lblA * 0.88f)
+                    : new Color(0.96f, 0.91f, 0.78f, lblA * 0.96f).Lerp(new Color(1.0f, 0.92f, 0.44f, lblA), h);
+                art.Nameplate.Modulate = baseLblCol;
+                var outCol = art.Nameplate.OutlineModulate;
+                outCol.A = lblA * 0.96f;
+                art.Nameplate.OutlineModulate = outCol;
+                art.Nameplate.Scale = Vector3.One * (1f + h * 0.04f);
+            }
 
             art.AccentMaterial.EmissionEnergyMultiplier = art.BaseEmission + h * 0.95f;
             if (art.LocalLight is not null && GodotObject.IsInstanceValid(art.LocalLight))
@@ -1608,9 +1626,19 @@ public partial class DiegeticMainMenuController : Node
 
         if (_rig is not null)
         {
+            var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase);
             foreach (var art in _rig.Artifacts)
             {
-                if (!GodotObject.IsInstanceValid(art.Nameplate))
+                if (art.FloatingPromptQuad is not null && GodotObject.IsInstanceValid(art.FloatingPromptQuad) && art.FloatingPromptMat is not null)
+                {
+                    var texFile = isEn ? "prompt_start_en.png" : "prompt_start_zh.png";
+                    art.FloatingPromptMat.AlbedoTexture = GothicCharacterFactory.LoadSpriteTexture(texFile);
+                    if (art.FloatingPromptQuad.Mesh is QuadMesh qm)
+                        qm.Size = isEn ? new Vector2(6.95f, 1.22f) : new Vector2(6.40f, 1.54f);
+                    continue;
+                }
+
+                if (art.Nameplate is null || !GodotObject.IsInstanceValid(art.Nameplate))
                     continue;
                 art.Nameplate.Text = art.ActionId switch
                 {

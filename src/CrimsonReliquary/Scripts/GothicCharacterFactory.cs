@@ -1273,18 +1273,7 @@ void fragment() {
             }
         }
 
-        // 1a. Subtle recessed tarnished antique-brass scholar's desk-mat perimeter framing the collector's box (clean generous margin, ZERO stray corner pokes in 06!)
-        var deskInlayMat = CreatePbrMaterial("pbr_bronze", new Color(0.46f, 0.36f, 0.20f), metallic: 0.38f, roughness: 0.78f, normalScale: 0.30f, uvScale: 0.45f, specular: 0.14f);
-        const float inlayW = 28.6f;
-        const float inlayH = 15.8f;
-        const float inlayLine = 0.075f;
-        var inlayZ = deskTopZ + 0.008f;
-        boxRoot.AddChild(new MeshInstance3D { Name = "DeskBrassInlayTop", Mesh = new BoxMesh { Size = new Vector3(inlayW, inlayLine, 0.014f) }, MaterialOverride = deskInlayMat, Position = new Vector3(centerX, centerY + inlayH * 0.5f, inlayZ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        boxRoot.AddChild(new MeshInstance3D { Name = "DeskBrassInlayBot", Mesh = new BoxMesh { Size = new Vector3(inlayW, inlayLine, 0.014f) }, MaterialOverride = deskInlayMat, Position = new Vector3(centerX, centerY - inlayH * 0.5f, inlayZ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        boxRoot.AddChild(new MeshInstance3D { Name = "DeskBrassInlayLeft", Mesh = new BoxMesh { Size = new Vector3(inlayLine, inlayH, 0.014f) }, MaterialOverride = deskInlayMat, Position = new Vector3(centerX - inlayW * 0.5f, centerY, inlayZ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        boxRoot.AddChild(new MeshInstance3D { Name = "DeskBrassInlayRight", Mesh = new BoxMesh { Size = new Vector3(inlayLine, inlayH, 0.014f) }, MaterialOverride = deskInlayMat, Position = new Vector3(centerX + inlayW * 0.5f, centerY, inlayZ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-
-        // 1b. Sculpted AAA Gothic study props resting directly on the slate table outside the wooden box
+        // 1a. Sculpted AAA Gothic study props resting directly on the slate table outside the wooden box
         BuildStudyTableProps(boxRoot, deskTopZ, bronzeMat);
 
         // 1b. Subtle penumbra supplement beneath the collector's box (real KeyLight + DeskCandle shadows & Forward+ SSAO now carry primary grounding!)

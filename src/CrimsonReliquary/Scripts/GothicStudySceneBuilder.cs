@@ -55,7 +55,10 @@ public static class GothicStudySceneBuilder
         public Vector3 BaseRotDeg { get; init; }
         public Vector3 HitCenter { get; init; }
         public float HitRadius { get; init; }
-        public required Label3D Nameplate { get; init; }
+        public Label3D? Nameplate { get; init; }
+        public MeshInstance3D? FloatingPromptQuad { get; init; }
+        public StandardMaterial3D? FloatingPromptMat { get; init; }
+        public Vector3 FloatingPromptBasePos { get; init; }
         public required StandardMaterial3D AccentMaterial { get; init; }
         public OmniLight3D? LocalLight { get; init; }
         public Node3D? AnimPartA { get; init; }
@@ -1485,15 +1488,36 @@ public static class GothicStudySceneBuilder
             EmissionEnergyMultiplier = baseEmit
         };
 
-        // 1. START NEW RUN -> Ornate Hammered-Crimson & Gold Gothic Plaque centered in the exact crimson sweet spot
-        //    strictly CLEAR below the circular golden medallion AND strictly CLEAR above the horizontal front gold border!
+        // 1. START NEW RUN -> Ethereal floating semi-transparent Gothic calligraphic gold inscription
+        //    levitating gracefully in mid-air above the crimson velvet shroud (ZERO rigid box frame!).
         var startPos = new Vector3(5.55f, -0.35f, 0.58f);
         var startNode = new Node3D { Name = "MenuArtifact_Start", Position = startPos };
         root.AddChild(startNode);
         var startAccent = CreateAccentMat(new Color(1.0f, 0.84f, 0.42f), 0.28f);
-        // Commanding hammered-crimson & antique-gold primary CTA plaque seated cleanly on the lush front crimson velvet drape
-        // (100% clear of BOTH the celestial embroidered medallion on top AND the horizontal gold braid edge!)
-        var startLbl = CreateDiegeticLabel(startNode, new Vector3(0f, -6.58f, -1.78f), 0f, 0.0064f, plaqueWidth: 5.40f, plaqueHeight: 0.74f, isPrimaryCta: true);
+        var startPromptTex = GothicCharacterFactory.LoadSpriteTexture("prompt_start_zh.png");
+        var startPromptMat = new StandardMaterial3D
+        {
+            AlbedoTexture = startPromptTex,
+            AlbedoColor = new Color(1.0f, 0.96f, 0.86f, 0.76f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+            NoDepthTest = true,
+            RenderPriority = 8
+        };
+        var floatingBasePos = new Vector3(0f, -6.10f, -1.25f);
+        var floatingQuad = new MeshInstance3D
+        {
+            Name = "FloatingGothicStartPrompt",
+            Mesh = new QuadMesh { Size = new Vector2(6.50f, 1.56f) },
+            MaterialOverride = startPromptMat,
+            Position = floatingBasePos,
+            RotationDegrees = new Vector3(68f, 0f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        startNode.AddChild(floatingQuad);
         artifacts.Add(new DeskMenuArtifact
         {
             ActionId = "start",
@@ -1502,7 +1526,10 @@ public static class GothicStudySceneBuilder
             BaseRotDeg = Vector3.Zero,
             HitCenter = new Vector3(5.55f, -0.90f, 0.55f),
             HitRadius = 5.6f,
-            Nameplate = startLbl,
+            Nameplate = null,
+            FloatingPromptQuad = floatingQuad,
+            FloatingPromptMat = startPromptMat,
+            FloatingPromptBasePos = floatingBasePos,
             AccentMaterial = startAccent,
             BaseEmission = 0.28f
         });
