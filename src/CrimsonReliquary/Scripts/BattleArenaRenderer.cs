@@ -1324,6 +1324,30 @@ public partial class BattleArenaRenderer : Node
                 SpawnTimedParticleBurst(to, Colors.White, hammerColor, amount: 12, speed: 2.8f);
                 break;
 
+            case "plague_censer":
+                var toxicBright = cue.Evolved ? new Color(0.54f, 1.0f, 0.34f) : new Color(0.28f, 0.92f, 0.44f);
+                var toxicDeep = new Color(0.14f, 0.62f, 0.26f);
+                SpawnShockRing(to, toxicBright, maxScale: cue.Evolved ? 3.8f : 2.6f, lifetime: 0.42f);
+                if (cue.Evolved)
+                    SpawnShockRing(new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.16f), toxicDeep, maxScale: 4.5f, lifetime: 0.48f);
+                SpawnTimedParticleBurst(to, toxicBright, toxicDeep, amount: cue.Evolved ? 22 : 14, speed: 2.4f);
+                break;
+
+            case "requiem_bell":
+                var bellCenter = new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.24f);
+                var bellGold = cue.Evolved ? new Color(1.0f, 0.86f, 0.42f) : new Color(0.84f, 0.66f, 1.0f);
+                var bellViolet = new Color(0.68f, 0.44f, 1.0f);
+                SpawnShockRing(bellCenter, bellGold, maxScale: cue.Evolved ? 6.2f : 4.2f, lifetime: 0.42f);
+                SpawnShockRing(bellCenter, bellViolet, maxScale: cue.Evolved ? 4.6f : 2.8f, lifetime: 0.32f);
+                SpawnTimedParticleBurst(bellCenter, Colors.White, bellGold, amount: cue.Evolved ? 24 : 14, speed: 3.4f);
+                break;
+
+            case "phantom_volley":
+                var choirCenter = new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.22f);
+                SpawnShockRing(choirCenter, new Color(0.82f, 0.72f, 1.0f), maxScale: 6.0f, lifetime: 0.38f);
+                SpawnTimedParticleBurst(choirCenter, new Color(0.95f, 0.90f, 1.0f), new Color(0.62f, 0.36f, 0.98f), amount: 20, speed: 3.8f);
+                break;
+
             case "longinus":
                 SpawnEnergyBeam(from, to, new Color(1.0f, 0.88f, 0.42f), 0.26f);
                 SpawnShockRing(to, new Color(1.0f, 0.85f, 0.35f), maxScale: 3.0f, lifetime: 0.30f);

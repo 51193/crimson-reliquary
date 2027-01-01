@@ -13,12 +13,12 @@ namespace CrimsonReliquary.Logic.Tests;
 public sealed class UnifiedTalentAndXpTests
 {
     [Fact]
-    public void TalentCatalog_HasExact10ThemesAnd108ValidConciseNodes()
+    public void TalentCatalog_HasExact14ThemesAnd148ValidConciseNodes()
     {
-        Assert.Equal(10, TalentCatalog.AllThemes.Count);
-        Assert.Equal(6, TalentCatalog.AllThemes.Count(static t => t.Category == ThemeCategory.Core));
-        Assert.Equal(4, TalentCatalog.AllThemes.Count(static t => t.Category == ThemeCategory.Support));
-        Assert.Equal(108, TalentCatalog.AllNodes.Count);
+        Assert.Equal(14, TalentCatalog.AllThemes.Count);
+        Assert.Equal(8, TalentCatalog.AllThemes.Count(static t => t.Category == ThemeCategory.Core));
+        Assert.Equal(6, TalentCatalog.AllThemes.Count(static t => t.Category == ThemeCategory.Support));
+        Assert.Equal(148, TalentCatalog.AllNodes.Count);
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var theme in TalentCatalog.AllThemes)
@@ -49,25 +49,25 @@ public sealed class UnifiedTalentAndXpTests
     }
 
     [Fact]
-    public void ThemeBanTable_Bans2Core1SupportProtectsStarterClassAndFiltersPools()
+    public void ThemeBanTable_Bans3Core2SupportProtectsStarterClassAndFiltersPools()
     {
         foreach (var cls in StarterClassCatalog.All)
         {
             var rng = new Random(1234 + cls.Id.Length);
             var bans = TalentCatalog.GenerateThemeBans(cls.HomeThemeId, max => rng.Next(max), rerollsRemaining: 1, prepOpen: true);
 
-            Assert.Equal(7, bans.ActiveThemes.Length);
-            Assert.Equal(3, bans.BannedThemes.Length);
+            Assert.Equal(9, bans.ActiveThemes.Length);
+            Assert.Equal(5, bans.BannedThemes.Length);
             Assert.True(bans.IsThemeActive(cls.HomeThemeId), $"Starter class '{cls.Id}' home theme '{cls.HomeThemeId}' must NEVER be banned!");
             Assert.False(bans.IsThemeBanned(cls.HomeThemeId));
 
             var bannedCore = bans.BannedThemes.Count(id => TalentCatalog.FindTheme(id)!.Category == ThemeCategory.Core);
             var bannedSupport = bans.BannedThemes.Count(id => TalentCatalog.FindTheme(id)!.Category == ThemeCategory.Support);
-            Assert.Equal(2, bannedCore);
-            Assert.Equal(1, bannedSupport);
+            Assert.Equal(3, bannedCore);
+            Assert.Equal(2, bannedSupport);
 
             var activeNodeCount = TalentCatalog.AllNodes.Count(n => bans.IsThemeActive(n.ThemeId));
-            Assert.Equal(74, activeNodeCount);
+            Assert.Equal(94, activeNodeCount);
 
             // Drafts & Named Talent Page Shop must NEVER offer nodes from banned themes!
             for (var trial = 0; trial < 40; trial++)
@@ -119,6 +119,28 @@ public sealed class UnifiedTalentAndXpTests
 
         var crusadeSquad = TalentCatalog.EvaluateBuild(["t_vg_1", "t_vg_2", "t_vg_3", "t_vg_4", "t_vg_5"]).Mercenaries;
         Assert.All(crusadeSquad, static m => Assert.Equal(3, m.Star));
+
+        // New Core Themes: Plague Censer & Cathedral Requiem Bell evolve cleanly at Lv.5
+        var plague = TalentCatalog.EvaluateBuild(["t_pc_1", "t_pc_2", "t_pc_3", "t_pc_4", "t_pc_5", "t_tr_1", "t_tr_5"]);
+        var censer = Assert.Single(plague.Weapons);
+        Assert.Equal("plague_censer", censer.Id);
+        Assert.Equal(5, censer.Level);
+        Assert.True(censer.Evolved);
+        Assert.True(plague.Stats.SlowedBonusDamage > 0.50f);
+
+        var choir = TalentCatalog.EvaluateBuild(["t_rb_1", "t_rb_2", "t_rb_3", "t_rb_4", "t_rb_5", "t_se_5"]);
+        var bell = Assert.Single(choir.Weapons);
+        Assert.Equal("requiem_bell", bell.Id);
+        Assert.Equal(5, bell.Level);
+        Assert.True(bell.Evolved);
+        Assert.True(choir.Stats.PhantomVolleyEvery3);
+
+        // New Support Themes: Blood Alchemy & Astral Cartography projections
+        var support = TalentCatalog.EvaluateBuild(["t_ba_1", "t_ba_2", "t_ba_3", "p_ba_martyr", "t_ac_1", "t_ac_2", "t_ac_3"]);
+        Assert.Equal(3, support.Stats.BonusSanctumMaxHp);
+        Assert.True(support.Stats.LowHpDamageBonus > 0.25f);
+        Assert.True(support.Stats.InjuredWeaponDamageBonus > 0.25f);
+        Assert.Equal(24, support.Stats.LevelUpGoldBonus);
     }
 
     [Fact]

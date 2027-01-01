@@ -82,7 +82,7 @@ public partial class Match3Hud : CanvasLayer
     private Label _draftSubtitleLabel = null!;
     private HBoxContainer _draftCardsBox = null!;
 
-    // Pre-Run Theme Ban Preparation modal (4 Active Core + 3 Active Support vs 3 Wax-Sealed Banned)
+    // Pre-Run Theme Ban Preparation modal (5 Active Core + 4 Active Support vs 5 Wax-Sealed Banned)
     private ColorRect _prepOverlay = null!;
     private Label _prepTitleLabel = null!;
     private Label _prepSubLabel = null!;
@@ -90,8 +90,8 @@ public partial class Match3Hud : CanvasLayer
     private Label _prepActiveSupportTitle = null!;
     private Label _prepBannedTitle = null!;
     private GridContainer _prepActiveCoreBox = null!;
-    private HBoxContainer _prepActiveSupportBox = null!;
-    private HBoxContainer _prepBannedBox = null!;
+    private GridContainer _prepActiveSupportBox = null!;
+    private GridContainer _prepBannedBox = null!;
     private RichTextLabel _prepDetailLabel = null!;
     private Button _prepRerollBtn = null!;
     private Button _prepBeginBtn = null!;
@@ -727,7 +727,7 @@ public partial class Match3Hud : CanvasLayer
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _prepOverlay.AddChild(center);
 
-        var card = new PanelContainer { CustomMinimumSize = new Vector2(1060, 620) };
+        var card = new PanelContainer { CustomMinimumSize = new Vector2(1140, 660) };
         card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
             new Color(0.052f, 0.034f, 0.064f, 0.98f),
             GothicUiTheme.BurnishedGold,
@@ -770,7 +770,7 @@ public partial class Match3Hud : CanvasLayer
         _prepActiveCoreTitle.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
         leftCol.AddChild(_prepActiveCoreTitle);
 
-        _prepActiveCoreBox = new GridContainer { Columns = 2 };
+        _prepActiveCoreBox = new GridContainer { Columns = 3 };
         _prepActiveCoreBox.AddThemeConstantOverride("h_separation", 8);
         _prepActiveCoreBox.AddThemeConstantOverride("v_separation", 8);
         leftCol.AddChild(_prepActiveCoreBox);
@@ -780,8 +780,9 @@ public partial class Match3Hud : CanvasLayer
         _prepActiveSupportTitle.AddThemeColorOverride("font_color", new Color(0.62f, 0.88f, 1.0f));
         leftCol.AddChild(_prepActiveSupportTitle);
 
-        _prepActiveSupportBox = new HBoxContainer();
-        _prepActiveSupportBox.AddThemeConstantOverride("separation", 8);
+        _prepActiveSupportBox = new GridContainer { Columns = 2 };
+        _prepActiveSupportBox.AddThemeConstantOverride("h_separation", 8);
+        _prepActiveSupportBox.AddThemeConstantOverride("v_separation", 8);
         leftCol.AddChild(_prepActiveSupportBox);
 
         _prepBannedTitle = new Label();
@@ -789,8 +790,9 @@ public partial class Match3Hud : CanvasLayer
         _prepBannedTitle.AddThemeColorOverride("font_color", new Color(0.95f, 0.42f, 0.44f));
         leftCol.AddChild(_prepBannedTitle);
 
-        _prepBannedBox = new HBoxContainer();
-        _prepBannedBox.AddThemeConstantOverride("separation", 8);
+        _prepBannedBox = new GridContainer { Columns = 3 };
+        _prepBannedBox.AddThemeConstantOverride("h_separation", 8);
+        _prepBannedBox.AddThemeConstantOverride("v_separation", 8);
         leftCol.AddChild(_prepBannedBox);
 
         var detailPanel = new PanelContainer
@@ -885,7 +887,7 @@ public partial class Match3Hud : CanvasLayer
             {
                 Text = string.IsNullOrEmpty(tag) ? $"{name}\n{summary}" : $"{name}  {tag}\n{summary}",
                 Alignment = HorizontalAlignment.Left,
-                CustomMinimumSize = isBanned ? new Vector2(190, 56) : (theme.Category == ThemeCategory.Core ? new Vector2(280, 62) : new Vector2(190, 58)),
+                CustomMinimumSize = isBanned ? new Vector2(180, 50) : (theme.Category == ThemeCategory.Core ? new Vector2(205, 56) : new Vector2(260, 50)),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 ClipText = true
             };

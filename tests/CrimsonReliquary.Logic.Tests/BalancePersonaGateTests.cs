@@ -170,7 +170,7 @@ public sealed class BalancePersonaGateTests
     }
 
     [Fact]
-    public void GateG7_WeaponEpgDispersion_StaysFairAcrossAllSixWeapons()
+    public void GateG7_WeaponEpgDispersion_StaysFairAcrossAllEightWeapons()
     {
         // Expected average targets hit per cast at Lv1 in a 360-degree swarm wave:
         // silver_crossbow now fires twin bolts (~1.75x damage across 2 foes), aligning Lv1 EPG with AoE weapons!
@@ -181,7 +181,9 @@ public sealed class BalancePersonaGateTests
             ["whirl_blade"] = 2.30f,
             ["storm_staff"] = 2.65f,
             ["blood_scythe"] = 2.20f,
-            ["sanctum_hammer"] = 2.40f
+            ["sanctum_hammer"] = 2.40f,
+            ["plague_censer"] = 2.55f,
+            ["requiem_bell"] = 2.50f
         };
 
         var epgs = new List<double>();
