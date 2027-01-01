@@ -942,8 +942,6 @@ public partial class BattleArenaRenderer : Node
 
         var eclipse = Match3EffectsController.EclipseIntensity;
         var torchColor = new Color(1.0f, 0.54f, 0.16f).Lerp(new Color(1.0f, 0.20f, 0.14f), eclipse * 0.65f);
-        var isCompat = OS.HasFeature("web")
-            || string.Equals(RenderingServer.GetCurrentRenderingMethod(), "gl_compatibility", StringComparison.Ordinal);
         var openFactor = (1f - Match3EffectsController.GameBoxOpenAmount) * (1f - Match3EffectsController.MenuPoseAmount);
         for (var i = 0; i < _stageHandles.TorchLights.Count; i++)
         {
@@ -953,7 +951,7 @@ public partial class BattleArenaRenderer : Node
                 var flicker = 2.35f + 0.38f * MathF.Sin(_elapsed * 10.5f + i * 2.1f)
                             + 0.18f * MathF.Sin(_elapsed * 23.0f + i * 4.7f);
                 light.LightColor = torchColor;
-                var torchE = flicker * openFactor * (isCompat ? 0.85f : 1.0f);
+                var torchE = flicker * openFactor;
                 light.LightEnergy = torchE;
                 light.Visible = torchE > 0.015f;
             }

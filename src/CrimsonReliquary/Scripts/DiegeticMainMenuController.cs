@@ -1133,8 +1133,6 @@ public partial class DiegeticMainMenuController : Node
                 break;
 
             case "language":
-                if (OS.HasFeature("web"))
-                    break;
                 _lang = string.Equals(_lang, Match3Loc.LangZh, StringComparison.Ordinal)
                     ? Match3Loc.LangEn
                     : Match3Loc.LangZh;
@@ -1240,10 +1238,8 @@ public partial class DiegeticMainMenuController : Node
         var vigilFlicker = 0.90f + 0.10f * MathF.Sin(_elapsed * 9.4f + 1.9f) * MathF.Cos(_elapsed * 5.7f);
         if (GodotObject.IsInstanceValid(_rig.RightVigilLight))
         {
-            var isCompat = OS.HasFeature("web")
-                || string.Equals(RenderingServer.GetCurrentRenderingMethod(), "gl_compatibility", StringComparison.Ordinal);
             _rig.RightVigilLight.LightColor = new Color(1.0f, 0.66f, 0.30f).Lerp(new Color(1.0f, 0.42f, 0.22f), bloodBlend);
-            var vigilEnergy = Mathf.Lerp(5.6f, 6.8f, bloodBlend) * vigilFlicker * vigilFade * (isCompat ? 0.62f : 1.0f);
+            var vigilEnergy = Mathf.Lerp(5.6f, 6.8f, bloodBlend) * vigilFlicker * vigilFade;
             _rig.RightVigilLight.LightEnergy = vigilEnergy;
             _rig.RightVigilLight.Visible = vigilEnergy > 0.015f;
         }

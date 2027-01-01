@@ -1266,7 +1266,7 @@ public partial class Match3Hud : CanvasLayer
             pbox.AddThemeConstantOverride("separation", 3);
             pm.AddChild(pbox);
 
-            var pHdr = new Label { Text = isEn ? "◆ Theme Standalone Perks" : "◆ 主题零散专长" };
+            var pHdr = new Label { Text = isEn ? "◆ Unique Perks (1/1)" : "◆ 专属专长 (1/1)" };
             pHdr.AddThemeFontSizeOverride("font_size", 12);
             pHdr.AddThemeColorOverride("font_color", new Color(0.62f, 0.88f, 1.0f));
             pbox.AddChild(pHdr);
@@ -3008,7 +3008,7 @@ public partial class Match3Hud : CanvasLayer
             .ToList();
         if (ownedPerks.Count == 0)
         {
-            right.Append("[color=#8e8599]").Append(isEn ? "(No standalone theme perks acquired yet)" : "（尚未获取主题零散专长）").Append("[/color]\n");
+            right.Append("[color=#8e8599]").Append(isEn ? "(No unique perks acquired yet)" : "（尚未获取专属专长）").Append("[/color]\n");
         }
         else
         {

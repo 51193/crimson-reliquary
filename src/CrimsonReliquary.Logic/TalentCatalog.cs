@@ -44,11 +44,11 @@ public sealed record TalentNodeDefinition(
     /// <summary>True when this node is a standalone theme perk rather than part of a tiered upgrade line.</summary>
     public bool IsStandalone => string.IsNullOrEmpty(LineId);
 
-    /// <summary>Returns a concise English tier or perk badge (e.g. <c>LV.2/5</c> or <c>PERK</c>).</summary>
-    public string TierBadgeEn => IsStandalone ? "PERK" : $"LV.{Tier}/{MaxTier}";
+    /// <summary>Returns a concise English level-progress badge (e.g. <c>(2/5)</c> or <c>(1/1)</c>).</summary>
+    public string TierBadgeEn => $"({Tier}/{MaxTier})";
 
-    /// <summary>Returns a concise Chinese tier or perk badge (e.g. <c>2/5阶</c> or <c>专长</c>).</summary>
-    public string TierBadgeZh => IsStandalone ? "主题专长" : $"{Tier}/{MaxTier}阶";
+    /// <summary>Returns a concise Chinese level-progress badge (e.g. <c>(2/5)</c> or <c>(1/1)</c>).</summary>
+    public string TierBadgeZh => $"({Tier}/{MaxTier})";
 }
 
 /// <summary>Immutable, source-generated pre-run Theme Ban table persisted via SND <c>TypedData</c>.</summary>
@@ -1886,7 +1886,7 @@ public static class TalentCatalog
     private static AugmentDefinition ToAugmentView(TalentNodeDefinition n)
     {
         var theme = _themeMap[n.ThemeId];
-        var badge = $"{theme.NameEn.ToUpperInvariant()} · {n.TierBadgeEn}";
+        var badge = $"{theme.NameEn.ToUpperInvariant()} ({n.Tier}/{n.MaxTier})";
         return new AugmentDefinition(
             Id: n.Id,
             Name: n.NameEn,
