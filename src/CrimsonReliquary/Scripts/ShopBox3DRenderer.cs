@@ -1129,14 +1129,19 @@ public partial class ShopBox3DRenderer : Node
                 var isEn = string.Equals(lang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase);
                 var tName = isEn ? tNode.NameEn : tNode.NameZh;
                 var tDesc = isEn ? tNode.DescEn : tNode.DescZh;
-                var tBadge = isEn ? tNode.TierBadgeEn : tNode.TierBadgeZh;
+                var tThemeLabel = tTheme is not null
+                    ? (isEn ? tTheme.NameEn : tTheme.NameZh)
+                    : string.Empty;
+                var tProgressPrefix = string.IsNullOrEmpty(tThemeLabel)
+                    ? $"({tNode.Tier}/{tNode.MaxTier})"
+                    : $"{tThemeLabel} ({tNode.Tier}/{tNode.MaxTier})";
                 var tBorder = tNode.Rarity switch
                 {
                     AugmentRarity.Prismatic => new Color(0.84f, 0.54f, 1.0f),
                     AugmentRarity.Gold => new Color(0.96f, 0.78f, 0.34f),
                     _ => tTheme is not null ? Color.FromHtml(tTheme.AccentHex) : new Color(0.68f, 0.80f, 0.94f)
                 };
-                return (tName, $"[{tBadge}] {tDesc}", tBorder, !tNode.IsStandalone && tNode.Tier >= 2);
+                return (tName, $"{tProgressPrefix} · {tDesc}", tBorder, !tNode.IsStandalone && tNode.Tier >= 2);
 
             case ShopOfferKind.AugmentScroll:
                 return (Match3Loc.Tr(lang, "shop.scroll.name"), Match3Loc.Tr(lang, "shop.scroll.desc"), new Color(0.82f, 0.50f, 1.0f), false);

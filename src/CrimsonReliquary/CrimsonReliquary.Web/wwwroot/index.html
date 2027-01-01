@@ -10,7 +10,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
     <link rel="shortcut icon" href="favicon.ico">
-    <link rel="preload" as="image" href="loading_keyart.jpg">
+    <link rel="preload" as="image" href="loading_keyart.jpg?v=2">
     <script>
         const TWODOG_PCK_GZ = false;
         const twodogGz = TWODOG_PCK_GZ && typeof DecompressionStream !== 'undefined';
@@ -68,7 +68,8 @@
         #status {
             position: absolute;
             inset: 0;
-            background: #08050a url('loading_keyart.jpg') center center / cover no-repeat;
+            background: #08050a url('loading_keyart.jpg?v=2') center center / cover no-repeat;
+            image-rendering: high-quality;
             display: flex;
             flex-direction: column;
             justify-content: flex-end;

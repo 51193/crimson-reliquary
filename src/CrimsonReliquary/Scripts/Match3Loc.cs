@@ -103,7 +103,7 @@ public static class Match3Loc
         ["hud.aiming"] = ("瞄准中...", "AIMING..."),
         ["hud.aim_banner"] = ("正在瞄准 [{0}]：点击棋盘任意宝石释放（右键 / Esc 取消）", "AIMING [{0}]: Click any gem on the board (Right-Click / Esc to cancel)"),
         ["draft.header"] = ("升级天赋 · 抉择", "LEVEL UP — CHOOSE A TALENT"),
-        ["draft.subtitle"] = ("汲取经验晋升 · 点亮递进天赋链或主题专长", "Level up to advance tiered talent lines or claim theme perks"),
+        ["draft.subtitle"] = ("汲取经验晋升 · 点亮递进天赋或专属专长", "Level up to advance tiered talents or claim unique perks"),
         ["draft.select"] = ("铭刻天赋", "CLAIM TALENT"),
         ["draft.slot_reroll"] = ("↻ 本槽刷新 ({0})", "↻ Slot ({0})"),
         ["draft.slot_used"] = ("已刷新", "Used"),
@@ -160,7 +160,7 @@ public static class Match3Loc
         ["hud.build"] = ("天赋树", "Talents"),
         ["build.title"] = ("统一天赋树与本局主题池 (Tab)", "UNIFIED TALENT TREE & THEME POOL (Tab)"),
         ["build.weapons"] = ("本局激活主题与递进路线", "ACTIVE THEMES & TIERED LINES"),
-        ["build.relics_mercs"] = ("已获取主题专长与本局禁用", "STANDALONE PERKS & BANNED THEMES"),
+        ["build.relics_mercs"] = ("已获取专属专长与本局禁用", "UNIQUE PERKS & BANNED THEMES"),
         ["build.augments"] = ("本局禁用主题（血蜡封印）", "BANNED THEMES THIS RUN"),
         ["build.gem_legend"] = ("点亮低阶天赋解锁高阶，升至满阶自动触发超武进化与全编圣堂佣兵！", "Unlock higher tiers sequentially — reaching Lv.5 auto-evolves Super-Weapons & full Vanguard squad!"),
         ["prep.title"] = ("本局血月主题筹备", "PRE-RUN THEME PREPARATION"),
@@ -323,11 +323,15 @@ public static class Match3Loc
             var theme = TalentCatalog.FindTheme(node.ThemeId);
             if (string.Equals(lang, LangEn, StringComparison.OrdinalIgnoreCase))
             {
-                var badgeEn = theme is not null ? $"{theme.NameEn.ToUpperInvariant()} · {node.TierBadgeEn}" : node.TierBadgeEn;
+                var badgeEn = theme is not null
+                    ? $"{theme.NameEn.ToUpperInvariant()} ({node.Tier}/{node.MaxTier})"
+                    : $"({node.Tier}/{node.MaxTier})";
                 return (node.NameEn, node.DescEn, badgeEn);
             }
 
-            var badgeZh = theme is not null ? $"{theme.NameZh} · {node.TierBadgeZh}" : node.TierBadgeZh;
+            var badgeZh = theme is not null
+                ? $"{theme.NameZh} ({node.Tier}/{node.MaxTier})"
+                : $"({node.Tier}/{node.MaxTier})";
             return (node.NameZh, node.DescZh, badgeZh);
         }
 
