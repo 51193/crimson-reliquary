@@ -997,6 +997,208 @@ internal static class Match3SoundSynth
         return buf.ToPcm16Stereo();
     }
 
+    /// <summary>Crystalline glass-harp XP shard chime (3 micro-variants) designed for smooth pentatonic pickup streaks.</summary>
+    public static byte[] SynthXpPickup(int variant)
+    {
+        var buf = new StereoBuffer(0.22f);
+        var rng = new XorRng(4813 + variant * 67);
+        float[] baseNotes = [1174.66f, 1318.51f, 1479.98f]; // D6, E6, F#6
+        var root = baseNotes[variant % baseNotes.Length];
+
+        ReadOnlySpan<(float Ratio, float Amp, float Decay)> crystalModes =
+        [
+            (1.000f, 1.00f, 16.5f),
+            (2.002f, 0.44f, 22.0f),
+            (2.996f, 0.20f, 30.0f),
+            (4.015f, 0.10f, 40.0f)
+        ];
+        AddSharpImpulse(buf, 0f, hpHz: 5200f, gain: 0.16f, rng);
+        AddModalStrike(buf, 0.001f, root, crystalModes, gain: 0.56f, stereoDetuneHz: 3.2f, attackSec: 0.0018f, pan: (variant - 1) * 0.14f);
+        AddModalStrike(buf, 0.022f, root * 1.5f, crystalModes, gain: 0.22f, stereoDetuneHz: 4.5f, attackSec: 0.0025f, pan: (1 - variant) * 0.16f);
+
+        buf.ApplyHighPass(320f);
+        buf.ApplyEarlyReflections(wet: 0.18f, roomScale: 0.85f);
+        buf.MasterNormalize(0.80f, drive: 1.04f);
+        return buf.ToPcm16Stereo();
+    }
+
+    /// <summary>Crisp thin sovereign gold coin clink-tink (3 micro-variants) for rapid combat coin streams.</summary>
+    public static byte[] SynthGoldPickup(int variant)
+    {
+        var buf = new StereoBuffer(0.18f);
+        var rng = new XorRng(4931 + variant * 53);
+        float[] pitches = [2860f, 3220f, 3560f];
+        var f = pitches[variant % pitches.Length];
+
+        ReadOnlySpan<(float Ratio, float Amp, float Decay)> sovereignModes =
+        [
+            (1.000f, 1.00f, 22f),
+            (1.530f, 0.50f, 28f),
+            (2.310f, 0.28f, 38f)
+        ];
+        AddSharpImpulse(buf, 0f, hpHz: 4400f, gain: 0.30f, rng);
+        AddModalStrike(buf, 0.0008f, f, sovereignModes, gain: 0.52f, stereoDetuneHz: 5.0f, attackSec: 0.0004f, pan: (variant - 1) * 0.16f);
+        AddModalStrike(buf, 0.028f, f * 1.18f, sovereignModes, gain: 0.24f, stereoDetuneHz: 4.0f, attackSec: 0.0005f, pan: (1 - variant) * 0.12f);
+
+        buf.ApplyHighPass(420f);
+        buf.ApplyEarlyReflections(wet: 0.12f, roomScale: 0.75f);
+        buf.MasterNormalize(0.78f, drive: 1.06f);
+        return buf.ToPcm16Stereo();
+    }
+
+    /// <summary>Triumphant Gothic cathedral organ fifth + ascending silver-bell triad fanfare for Level-Up!</summary>
+    public static byte[] SynthLevelUp()
+    {
+        var buf = new StereoBuffer(0.92f);
+        var rng = new XorRng(5051);
+
+        // Warm grounded cathedral sub-bloom
+        AddPitchDrop(buf, 0f, 0.24f, 146.83f, 73.42f, decay: 7.5f, gain: 0.44f, pan: 0f, warmth: 0.25f);
+        // Lush shimmering silver-bell arpeggio (D5 -> A5 -> D6 -> F#6)
+        ReadOnlySpan<(float Ratio, float Amp, float Decay)> silverFanfare =
+        [
+            (1.000f, 1.00f, 4.8f),
+            (2.000f, 0.46f, 7.2f),
+            (3.004f, 0.24f, 11.0f),
+            (4.010f, 0.12f, 16.0f)
+        ];
+        AddModalStrike(buf, 0.000f, 587.33f, silverFanfare, gain: 0.46f, stereoDetuneHz: 2.2f, attackSec: 0.004f, pan: -0.22f);
+        AddModalStrike(buf, 0.070f, 880.00f, silverFanfare, gain: 0.48f, stereoDetuneHz: 2.8f, attackSec: 0.004f, pan: 0.20f);
+        AddModalStrike(buf, 0.145f, 1174.66f, silverFanfare, gain: 0.52f, stereoDetuneHz: 3.4f, attackSec: 0.004f, pan: -0.10f);
+        AddModalStrike(buf, 0.215f, 1479.98f, silverFanfare, gain: 0.50f, stereoDetuneHz: 4.0f, attackSec: 0.005f, pan: 0.12f);
+        // Silky celestial air swell
+        AddSweptNoise(buf, 0.04f, 0.48f, fStart: 1800f, fEnd: 5400f, q: 1.6f, attackSec: 0.08f, decay: 6.5f, gain: 0.20f, rng, panStart: -0.35f, panEnd: 0.35f);
+
+        buf.ApplyHighPass(38f);
+        buf.ApplyEarlyReflections(wet: 0.26f, roomScale: 1.2f);
+        buf.MasterNormalize(0.90f, drive: 1.08f);
+        return buf.ToPcm16Stereo();
+    }
+
+    /// <summary>Heavy wax-seal brass signet thud + crisp parchment sweep for Pre-Run Ban Table reroll.</summary>
+    public static byte[] SynthBanReroll()
+    {
+        var buf = new StereoBuffer(0.38f);
+        var rng = new XorRng(5171);
+
+        // Parchment shuffle sweep
+        AddSweptNoise(buf, 0f, 0.16f, fStart: 2200f, fEnd: 4200f, q: 1.4f, attackSec: 0.015f, decay: 16f, gain: 0.34f, rng, panStart: -0.30f, panEnd: 0.20f);
+        // Heavy brass signet stamp pressing molten wax at +75ms
+        AddTransientCrack(buf, 0.075f, 0.012f, 1900f, q: 1.2f, gain: 0.46f, rng);
+        AddPitchDrop(buf, 0.075f, 0.085f, 180f, 58f, decay: 34f, gain: 0.68f, pan: 0f, warmth: 0.28f);
+        ReadOnlySpan<(float Ratio, float Amp, float Decay)> signetRing =
+        [
+            (1.00f, 0.90f, 22f),
+            (1.62f, 0.45f, 30f),
+            (2.84f, 0.22f, 44f)
+        ];
+        AddModalStrike(buf, 0.078f, 1420f, signetRing, gain: 0.30f, stereoDetuneHz: 3.0f, attackSec: 0.001f, pan: 0.08f);
+
+        buf.ApplyHighPass(42f);
+        buf.ApplyEarlyReflections(wet: 0.16f, roomScale: 0.9f);
+        buf.MasterNormalize(0.86f, drive: 1.12f);
+        return buf.ToPcm16Stereo();
+    }
+
+    /// <summary>Ominous low cathedral bronze horn/bell toll alerting the player to a Boss Blood Ritual chant.</summary>
+    public static byte[] SynthRitualWarning()
+    {
+        var buf = new StereoBuffer(0.76f);
+        var rng = new XorRng(5281);
+
+        AddPitchDrop(buf, 0f, 0.35f, 110f, 73.42f, decay: 5.5f, gain: 0.62f, pan: 0f, warmth: 0.38f);
+        ReadOnlySpan<(float Ratio, float Amp, float Decay)> darkTritone =
+        [
+            (1.000f, 1.00f, 3.8f),
+            (1.414f, 0.52f, 5.2f), // Ominous Gothic tritone
+            (2.000f, 0.34f, 7.0f),
+            (2.828f, 0.18f, 10.0f)
+        ];
+        AddModalStrike(buf, 0.012f, 146.83f, darkTritone, gain: 0.54f, stereoDetuneHz: 1.8f, attackSec: 0.018f, pan: 0f);
+        AddSweptNoise(buf, 0.02f, 0.45f, fStart: 900f, fEnd: 420f, q: 1.8f, attackSec: 0.06f, decay: 5.0f, gain: 0.24f, rng, panStart: -0.25f, panEnd: 0.25f);
+
+        buf.ApplyHighPass(30f);
+        buf.ApplyEarlyReflections(wet: 0.28f, roomScale: 1.3f);
+        buf.MasterNormalize(0.88f, drive: 1.12f);
+        return buf.ToPcm16Stereo();
+    }
+
+    /// <summary>Glorious crystal ward shatter + ascending silver sword-chime when interrupting a Boss Blood Ritual!</summary>
+    public static byte[] SynthRitualInterrupt()
+    {
+        var buf = new StereoBuffer(0.68f);
+        var rng = new XorRng(5399);
+
+        AddSharpImpulse(buf, 0f, hpHz: 2600f, gain: 0.60f, rng);
+        AddTransientCrack(buf, 0f, 0.026f, 4400f, q: 1.0f, gain: 0.58f, rng);
+        AddPitchDrop(buf, 0f, 0.16f, 175f, 46f, decay: 18f, gain: 0.72f, pan: 0f, warmth: 0.26f);
+
+        ReadOnlySpan<(float Ratio, float Amp, float Decay)> shatterChord =
+        [
+            (1.000f, 1.00f, 6.2f),
+            (1.500f, 0.55f, 8.8f),
+            (2.000f, 0.44f, 11.5f),
+            (3.012f, 0.22f, 16.5f)
+        ];
+        AddModalStrike(buf, 0.008f, 783.99f, shatterChord, gain: 0.54f, stereoDetuneHz: 4.0f, attackSec: 0.001f, pan: -0.15f);
+        AddModalStrike(buf, 0.060f, 1174.66f, shatterChord, gain: 0.48f, stereoDetuneHz: 4.8f, attackSec: 0.0015f, pan: 0.18f);
+        AddFilteredNoiseBurst(buf, 0.012f, 0.24f, bpHz: 6600f, q: 1.2f, attackSec: 0.003f, decay: 14f, gain: 0.34f, rng, stereoSpread: 0.75f);
+
+        buf.ApplyHighPass(36f);
+        buf.ApplyEarlyReflections(wet: 0.24f, roomScale: 1.15f);
+        buf.MasterNormalize(0.92f, drive: 1.10f);
+        return buf.ToPcm16Stereo();
+    }
+
+    /// <summary>Majestic resonant bronze cathedral bell toll for the Cathedral Requiem Bell / Midnight Toll weapon.</summary>
+    public static byte[] SynthBellToll()
+    {
+        var buf = new StereoBuffer(0.66f);
+        var rng = new XorRng(5501);
+
+        AddSharpImpulse(buf, 0f, hpHz: 2200f, gain: 0.40f, rng);
+        AddPitchDrop(buf, 0f, 0.14f, 148f, 62f, decay: 22f, gain: 0.48f, pan: 0f, warmth: 0.20f);
+        ReadOnlySpan<(float Ratio, float Amp, float Decay)> requiemBell =
+        [
+            (0.500f, 0.48f, 4.4f),
+            (1.000f, 1.00f, 5.2f),
+            (1.200f, 0.52f, 6.8f),
+            (1.500f, 0.44f, 8.6f),
+            (2.000f, 0.36f, 11.2f),
+            (2.994f, 0.18f, 16.5f)
+        ];
+        AddModalStrike(buf, 0.004f, 293.66f, requiemBell, gain: 0.58f, stereoDetuneHz: 2.0f, attackSec: 0.0018f, pan: 0f);
+
+        buf.ApplyHighPass(38f);
+        buf.ApplyEarlyReflections(wet: 0.26f, roomScale: 1.25f);
+        buf.MasterNormalize(0.86f, drive: 1.06f);
+        return buf.ToPcm16Stereo();
+    }
+
+    /// <summary>Alchemical glass flask crack + sizzling emerald miasma effervescence for the Plague Censer weapon.</summary>
+    public static byte[] SynthPlagueHiss()
+    {
+        var buf = new StereoBuffer(0.38f);
+        var rng = new XorRng(5623);
+
+        // Glass flask fracture pop
+        AddSharpImpulse(buf, 0f, hpHz: 3600f, gain: 0.36f, rng);
+        ReadOnlySpan<(float Ratio, float Amp, float Decay)> glassCrack =
+        [
+            (1.00f, 0.85f, 44f),
+            (1.88f, 0.48f, 60f),
+            (3.15f, 0.26f, 80f)
+        ];
+        AddModalStrike(buf, 0.001f, 2450f, glassCrack, gain: 0.28f, stereoDetuneHz: 5f, attackSec: 0.0005f, pan: -0.10f);
+        // Sizzling corrosive vapor bloom
+        AddSweptNoise(buf, 0.014f, 0.34f, fStart: 5400f, fEnd: 1750f, q: 1.15f, attackSec: 0.018f, decay: 9.2f, gain: 0.54f, rng, panStart: -0.28f, panEnd: 0.28f);
+
+        buf.ApplyHighPass(140f);
+        buf.ApplyEarlyReflections(wet: 0.16f, roomScale: 0.9f);
+        buf.MasterNormalize(0.82f, drive: 1.08f);
+        return buf.ToPcm16Stereo();
+    }
+
     // -------------------------------------------------------------------------
     // Physical-Modeling DSP Primitives
     // -------------------------------------------------------------------------

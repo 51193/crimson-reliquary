@@ -175,10 +175,11 @@ public partial class BattleArenaRenderer : Node
         if (xpPickupSeq > _lastXpPickupSeq)
         {
             _lastXpPickupSeq = xpPickupSeq;
-            var pitch = MathF.Min(1.52f, 1.02f + _xpChimeStreak * 0.055f);
-            _xpChimeStreak = Math.Min(10, _xpChimeStreak + 1);
-            _xpChimeStreakTimer = 0.75f;
-            Match3AudioManager.Play(Match3Sfx.TileSelect, pitch);
+            ReadOnlySpan<float> pentatonic = [1.00f, 1.06f, 1.122f, 1.260f, 1.335f, 1.498f, 1.682f, 1.888f];
+            var pitch = pentatonic[Math.Clamp(_xpChimeStreak, 0, pentatonic.Length - 1)];
+            _xpChimeStreak = Math.Min(pentatonic.Length - 1, _xpChimeStreak + 1);
+            _xpChimeStreakTimer = 0.80f;
+            Match3AudioManager.Play(Match3Sfx.XpPickup, pitch);
         }
         else if (xpPickupSeq < _lastXpPickupSeq)
         {
@@ -188,7 +189,7 @@ public partial class BattleArenaRenderer : Node
         if (goldPickupSeq > _lastGoldPickupSeq)
         {
             _lastGoldPickupSeq = goldPickupSeq;
-            Match3AudioManager.Play(Match3Sfx.ShopBuy, 1.24f);
+            Match3AudioManager.Play(Match3Sfx.GoldPickup, 1.0f);
         }
         else if (goldPickupSeq < _lastGoldPickupSeq)
         {
@@ -201,7 +202,7 @@ public partial class BattleArenaRenderer : Node
             var wardPos = new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.28f);
             SpawnShockRing(wardPos, new Color(1.0f, 0.88f, 0.36f), maxScale: 7.4f, lifetime: 0.52f);
             SpawnTimedParticleBurst(wardPos, new Color(1.0f, 0.94f, 0.55f), new Color(0.35f, 0.92f, 1.0f), amount: 28, speed: 4.8f);
-            Match3AudioManager.Play(Match3Sfx.ShopEvolve, 1.08f);
+            Match3AudioManager.Play(Match3Sfx.LevelUp, 1.0f);
         }
         else if (levelUpSeq < _lastLevelUpSeq)
         {
@@ -1285,7 +1286,7 @@ public partial class BattleArenaRenderer : Node
                 SpawnShockRing(intCenter, new Color(1.0f, 0.82f, 0.28f), maxScale: 6.4f, lifetime: 0.45f);
                 SpawnShockRing(intCenter, new Color(1.0f, 0.26f, 0.36f), maxScale: 4.2f, lifetime: 0.32f);
                 SpawnTimedParticleBurst(intCenter, new Color(1.0f, 0.94f, 0.65f), new Color(1.0f, 0.24f, 0.36f), amount: 30, speed: 5.2f);
-                Match3AudioManager.Play(Match3Sfx.ColorBombShatter, 1.15f);
+                Match3AudioManager.Play(Match3Sfx.RitualInterrupt, 1.0f);
                 break;
             case "holy_water":
             case "merc_nun":
@@ -1331,6 +1332,7 @@ public partial class BattleArenaRenderer : Node
                 if (cue.Evolved)
                     SpawnShockRing(new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.16f), toxicDeep, maxScale: 4.5f, lifetime: 0.48f);
                 SpawnTimedParticleBurst(to, toxicBright, toxicDeep, amount: cue.Evolved ? 22 : 14, speed: 2.4f);
+                Match3AudioManager.Play(Match3Sfx.PlagueHiss, cue.Evolved ? 0.92f : 1.04f);
                 break;
 
             case "requiem_bell":
@@ -1340,12 +1342,14 @@ public partial class BattleArenaRenderer : Node
                 SpawnShockRing(bellCenter, bellGold, maxScale: cue.Evolved ? 6.2f : 4.2f, lifetime: 0.42f);
                 SpawnShockRing(bellCenter, bellViolet, maxScale: cue.Evolved ? 4.6f : 2.8f, lifetime: 0.32f);
                 SpawnTimedParticleBurst(bellCenter, Colors.White, bellGold, amount: cue.Evolved ? 24 : 14, speed: 3.4f);
+                Match3AudioManager.Play(Match3Sfx.BellToll, cue.Evolved ? 0.86f : 1.04f);
                 break;
 
             case "phantom_volley":
                 var choirCenter = new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.22f);
                 SpawnShockRing(choirCenter, new Color(0.82f, 0.72f, 1.0f), maxScale: 6.0f, lifetime: 0.38f);
                 SpawnTimedParticleBurst(choirCenter, new Color(0.95f, 0.90f, 1.0f), new Color(0.62f, 0.36f, 0.98f), amount: 20, speed: 3.8f);
+                Match3AudioManager.Play(Match3Sfx.BellToll, 1.24f);
                 break;
 
             case "longinus":

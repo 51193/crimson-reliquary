@@ -41,7 +41,15 @@ public enum Match3Sfx
     ClothLift,
     PaperRustle,
     AstrolabeTurn,
-    CandleSnuff
+    CandleSnuff,
+    XpPickup,
+    GoldPickup,
+    LevelUp,
+    BanReroll,
+    RitualWarning,
+    RitualInterrupt,
+    BellToll,
+    PlagueHiss
 }
 
 /// <summary>
@@ -206,7 +214,8 @@ public partial class Match3AudioManager : Node
     {
         var dt = (float)Math.Clamp(delta, 0.0, 0.1);
         var fadeSpeed = dt * 1.15f;
-        var baseGain = (_isMuted || _isBgmMuted) ? 0f : _masterVolume * _bgmVolume * 0.24f;
+        var moodHeadroom = _targetMood == BgmMood.Study ? 0.24f : 0.20f;
+        var baseGain = (_isMuted || _isBgmMuted) ? 0f : _masterVolume * _bgmVolume * moodHeadroom;
 
         for (var m = 0; m < 3; m++)
         {
@@ -245,7 +254,8 @@ public partial class Match3AudioManager : Node
 
     private void PlayInternal(Match3Sfx sfx, float pitchScale)
     {
-        if (!_bank.TryGetValue(sfx, out var entry) || entry.Streams.Length == 0)
+        var sfxGain = _masterVolume * _sfxVolume;
+        if (sfxGain <= 0.001f || !_bank.TryGetValue(sfx, out var entry) || entry.Streams.Length == 0)
             return;
 
         var now = Time.GetTicksMsec() * 0.001;
@@ -262,13 +272,17 @@ public partial class Match3AudioManager : Node
             return;
 
         player.Stream = stream;
-        player.VolumeDb = entry.VolumeDb;
+        player.VolumeDb = entry.VolumeDb + Mathf.LinearToDb(sfxGain);
         player.PitchScale = Mathf.Clamp(pitchScale, 0.55f, 2.2f);
         player.Play();
     }
 
     private void PlayMatchComboInternal(int combo, int clearedCount)
     {
+        var sfxGain = _masterVolume * _sfxVolume;
+        if (sfxGain <= 0.001f)
+            return;
+
         var now = Time.GetTicksMsec() * 0.001;
         if ((now - _lastComboTime) < 0.055)
             return;
@@ -287,7 +301,7 @@ public partial class Match3AudioManager : Node
         // Larger clears (4+, 6+, 9+ gems) gain crisp presence boost while staying well under limiter ceiling
         var sizeBoostDb = clearedCount >= 9 ? 2.0f : clearedCount >= 6 ? 1.2f : clearedCount >= 4 ? 0.6f : 0f;
         player.Stream = stream;
-        player.VolumeDb = -6.5f + sizeBoostDb;
+        player.VolumeDb = -6.5f + sizeBoostDb + Mathf.LinearToDb(sfxGain);
         player.PitchScale = 1.0f;
         player.Play();
     }
@@ -385,6 +399,18 @@ public partial class Match3AudioManager : Node
             -11.0f, 0.11);
         _bank[Match3Sfx.AstrolabeTurn] = new([MakeStereoWav(Match3SoundSynth.SynthAstrolabeTurn())], -8.5f, 0.14);
         _bank[Match3Sfx.CandleSnuff] = new([MakeStereoWav(Match3SoundSynth.SynthCandleSnuff())], -9.5f, 0.25);
+        _bank[Match3Sfx.XpPickup] = new(
+            [MakeStereoWav(Match3SoundSynth.SynthXpPickup(0)), MakeStereoWav(Match3SoundSynth.SynthXpPickup(1)), MakeStereoWav(Match3SoundSynth.SynthXpPickup(2))],
+            -11.0f, 0.045);
+        _bank[Match3Sfx.GoldPickup] = new(
+            [MakeStereoWav(Match3SoundSynth.SynthGoldPickup(0)), MakeStereoWav(Match3SoundSynth.SynthGoldPickup(1)), MakeStereoWav(Match3SoundSynth.SynthGoldPickup(2))],
+            -11.5f, 0.05);
+        _bank[Match3Sfx.LevelUp] = new([MakeStereoWav(Match3SoundSynth.SynthLevelUp())], -5.5f, 0.25);
+        _bank[Match3Sfx.BanReroll] = new([MakeStereoWav(Match3SoundSynth.SynthBanReroll())], -8.0f, 0.14);
+        _bank[Match3Sfx.RitualWarning] = new([MakeStereoWav(Match3SoundSynth.SynthRitualWarning())], -6.5f, 0.40);
+        _bank[Match3Sfx.RitualInterrupt] = new([MakeStereoWav(Match3SoundSynth.SynthRitualInterrupt())], -5.5f, 0.25);
+        _bank[Match3Sfx.BellToll] = new([MakeStereoWav(Match3SoundSynth.SynthBellToll())], -9.0f, 0.16);
+        _bank[Match3Sfx.PlagueHiss] = new([MakeStereoWav(Match3SoundSynth.SynthPlagueHiss())], -10.5f, 0.14);
     }
 
     private static AudioStreamWav MakeStereoWav(byte[] pcm) => new()
