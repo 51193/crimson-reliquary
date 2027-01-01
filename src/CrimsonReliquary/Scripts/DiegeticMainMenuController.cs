@@ -1206,7 +1206,7 @@ public partial class DiegeticMainMenuController : Node
 
         var newSeed = _dailyMode ? DailyRunCatalog.Resolve(DailyRunCatalog.TodayUtcKey()).Seed : $"run-{Guid.NewGuid().ToString("N")[..10]}";
         board.InvokeStrategy(Match3Keys.BoardResetActive, JsonSerializer.Serialize(new ResetRequest(newSeed)));
-        battle.InvokeStrategy(Match3Keys.BattleStartActive);
+        battle.InvokeStrategy(Match3Keys.BattleOpenPrepActive);
     }
 
     private void ResumeActiveRunSeamlessly()

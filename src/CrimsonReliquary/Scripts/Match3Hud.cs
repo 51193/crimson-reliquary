@@ -29,6 +29,9 @@ public partial class Match3Hud : CanvasLayer
     private Control _hudRoot = null!;
     private Control _inGameGroup = null!;
     private RichTextLabel _topStatsLabel = null!;
+    private Label _xpLevelLabel = null!;
+    private ProgressBar _xpProgressBar = null!;
+    private Label _xpValueLabel = null!;
     private PanelContainer _targetingPanel = null!;
     private Label _targetingBanner = null!;
     private Button _newRunBtn = null!;
@@ -78,6 +81,22 @@ public partial class Match3Hud : CanvasLayer
     private Label _draftHeaderLabel = null!;
     private Label _draftSubtitleLabel = null!;
     private HBoxContainer _draftCardsBox = null!;
+
+    // Pre-Run Theme Ban Preparation modal (4 Active Core + 3 Active Support vs 3 Wax-Sealed Banned)
+    private ColorRect _prepOverlay = null!;
+    private Label _prepTitleLabel = null!;
+    private Label _prepSubLabel = null!;
+    private Label _prepActiveCoreTitle = null!;
+    private Label _prepActiveSupportTitle = null!;
+    private Label _prepBannedTitle = null!;
+    private GridContainer _prepActiveCoreBox = null!;
+    private HBoxContainer _prepActiveSupportBox = null!;
+    private HBoxContainer _prepBannedBox = null!;
+    private RichTextLabel _prepDetailLabel = null!;
+    private Button _prepRerollBtn = null!;
+    private Button _prepBeginBtn = null!;
+    private string _selectedPrepThemeId = "silver_order";
+    private string _renderedPrepKey = string.Empty;
 
     // Blood-Moon Black Market Shop HUD strips (framing the open 3D wooden organizer box!)
     private Control _shopOverlay = null!;
@@ -188,6 +207,7 @@ public partial class Match3Hud : CanvasLayer
         BuildTargetingBanner(_inGameGroup);
         BuildOnboardingBanner(_inGameGroup);
         BuildShopOverlay(_hudRoot);
+        BuildPrepOverlay(_hudRoot);
         BuildDraftOverlay(_hudRoot);
         BuildGameOverOverlay(_hudRoot);
         BuildVictoryOverlay(_hudRoot);
@@ -274,6 +294,10 @@ public partial class Match3Hud : CanvasLayer
         margin.AddThemeConstantOverride("margin_bottom", 8);
         panel.AddChild(margin);
 
+        var topVbox = new VBoxContainer();
+        topVbox.AddThemeConstantOverride("separation", 4);
+        margin.AddChild(topVbox);
+
         _topStatsLabel = new RichTextLabel
         {
             BbcodeEnabled = true,
@@ -285,7 +309,48 @@ public partial class Match3Hud : CanvasLayer
         _topStatsLabel.AddThemeFontSizeOverride("normal_font_size", 15);
         _topStatsLabel.AddThemeFontSizeOverride("bold_font_size", 15);
         _topStatsLabel.AddThemeColorOverride("default_color", GothicUiTheme.ParchmentIvory);
-        margin.AddChild(_topStatsLabel);
+        topVbox.AddChild(_topStatsLabel);
+
+        var xpRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        xpRow.AddThemeConstantOverride("separation", 8);
+        topVbox.AddChild(xpRow);
+
+        _xpLevelLabel = new Label { Text = "Lv.1", MouseFilter = Control.MouseFilterEnum.Ignore };
+        _xpLevelLabel.AddThemeFontSizeOverride("font_size", 13);
+        _xpLevelLabel.AddThemeColorOverride("font_color", new Color(0.42f, 0.92f, 1.0f));
+        xpRow.AddChild(_xpLevelLabel);
+
+        _xpProgressBar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = 38,
+            Value = 0,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(210, 11),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        var xpBg = new StyleBoxFlat
+        {
+            BgColor = new Color(0.08f, 0.09f, 0.14f, 0.92f),
+            BorderColor = new Color(0.32f, 0.56f, 0.68f, 0.85f),
+            BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3
+        };
+        var xpFill = new StyleBoxFlat
+        {
+            BgColor = new Color(0.26f, 0.84f, 0.98f, 0.96f),
+            CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2, CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2
+        };
+        _xpProgressBar.AddThemeStyleboxOverride("background", xpBg);
+        _xpProgressBar.AddThemeStyleboxOverride("fill", xpFill);
+        xpRow.AddChild(_xpProgressBar);
+
+        _xpValueLabel = new Label { Text = "0/38 XP", MouseFilter = Control.MouseFilterEnum.Ignore };
+        _xpValueLabel.AddThemeFontSizeOverride("font_size", 12);
+        _xpValueLabel.AddThemeColorOverride("font_color", new Color(0.76f, 0.90f, 0.98f));
+        xpRow.AddChild(_xpValueLabel);
     }
 
     private void BuildSavePanel(Control root)
@@ -466,6 +531,8 @@ public partial class Match3Hud : CanvasLayer
         _synergyBarLabel.AddThemeFontSizeOverride("bold_font_size", 14);
         _synergyBarLabel.AddThemeColorOverride("default_color", GothicUiTheme.ParchmentIvory);
         margin.AddChild(_synergyBarLabel);
+        // Mercenaries are now unified inside the Cathedral Vanguard talent line — hide legacy mercenary counter bar!
+        panel.Visible = false;
     }
 
     private void BuildTargetingBanner(Control root)
@@ -637,6 +704,265 @@ public partial class Match3Hud : CanvasLayer
         GothicUiTheme.ApplyCrimsonPrimaryButton(_shopNextBtn);
         _shopNextBtn.Pressed += OnShopNextStagePressed;
         footer.AddChild(_shopNextBtn);
+    }
+
+    private void BuildPrepOverlay(Control root)
+    {
+        _prepOverlay = new ColorRect
+        {
+            Name = "PreRunThemeBanOverlay",
+            Color = new Color(0.020f, 0.015f, 0.036f, 0.90f),
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Stop
+        };
+        _prepOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(_prepOverlay);
+
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _prepOverlay.AddChild(center);
+
+        var card = new PanelContainer { CustomMinimumSize = new Vector2(1060, 620) };
+        card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.052f, 0.034f, 0.064f, 0.98f),
+            GothicUiTheme.BurnishedGold,
+            borderWidth: 2,
+            cornerRadius: 8,
+            shadowSize: 28,
+            shadowColor: new Color(0f, 0f, 0f, 0.88f)));
+        center.AddChild(card);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 24);
+        margin.AddThemeConstantOverride("margin_right", 24);
+        margin.AddThemeConstantOverride("margin_top", 18);
+        margin.AddThemeConstantOverride("margin_bottom", 18);
+        card.AddChild(margin);
+
+        var rootBox = new VBoxContainer();
+        rootBox.AddThemeConstantOverride("separation", 10);
+        margin.AddChild(rootBox);
+
+        _prepTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_prepTitleLabel, 26, GothicUiTheme.BrightGold);
+        rootBox.AddChild(_prepTitleLabel);
+
+        _prepSubLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _prepSubLabel.AddThemeFontSizeOverride("font_size", 14);
+        _prepSubLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
+        rootBox.AddChild(_prepSubLabel);
+
+        var columns = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        columns.AddThemeConstantOverride("separation", 16);
+        rootBox.AddChild(columns);
+
+        var leftCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.65f };
+        leftCol.AddThemeConstantOverride("separation", 8);
+        columns.AddChild(leftCol);
+
+        _prepActiveCoreTitle = new Label();
+        _prepActiveCoreTitle.AddThemeFontSizeOverride("font_size", 14);
+        _prepActiveCoreTitle.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
+        leftCol.AddChild(_prepActiveCoreTitle);
+
+        _prepActiveCoreBox = new GridContainer { Columns = 2 };
+        _prepActiveCoreBox.AddThemeConstantOverride("h_separation", 8);
+        _prepActiveCoreBox.AddThemeConstantOverride("v_separation", 8);
+        leftCol.AddChild(_prepActiveCoreBox);
+
+        _prepActiveSupportTitle = new Label();
+        _prepActiveSupportTitle.AddThemeFontSizeOverride("font_size", 14);
+        _prepActiveSupportTitle.AddThemeColorOverride("font_color", new Color(0.62f, 0.88f, 1.0f));
+        leftCol.AddChild(_prepActiveSupportTitle);
+
+        _prepActiveSupportBox = new HBoxContainer();
+        _prepActiveSupportBox.AddThemeConstantOverride("separation", 8);
+        leftCol.AddChild(_prepActiveSupportBox);
+
+        _prepBannedTitle = new Label();
+        _prepBannedTitle.AddThemeFontSizeOverride("font_size", 14);
+        _prepBannedTitle.AddThemeColorOverride("font_color", new Color(0.95f, 0.42f, 0.44f));
+        leftCol.AddChild(_prepBannedTitle);
+
+        _prepBannedBox = new HBoxContainer();
+        _prepBannedBox.AddThemeConstantOverride("separation", 8);
+        leftCol.AddChild(_prepBannedBox);
+
+        var detailPanel = new PanelContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            SizeFlagsStretchRatio = 1.0f
+        };
+        detailPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.036f, 0.025f, 0.048f, 0.96f),
+            GothicUiTheme.AntiqueBronze,
+            borderWidth: 1,
+            cornerRadius: 6,
+            shadowSize: 0));
+        columns.AddChild(detailPanel);
+
+        var detailMargin = new MarginContainer();
+        detailMargin.AddThemeConstantOverride("margin_left", 14);
+        detailMargin.AddThemeConstantOverride("margin_right", 14);
+        detailMargin.AddThemeConstantOverride("margin_top", 10);
+        detailMargin.AddThemeConstantOverride("margin_bottom", 10);
+        detailPanel.AddChild(detailMargin);
+
+        _prepDetailLabel = new RichTextLabel
+        {
+            BbcodeEnabled = true,
+            FitContent = false,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        _prepDetailLabel.AddThemeFontSizeOverride("normal_font_size", 13);
+        _prepDetailLabel.AddThemeColorOverride("default_color", GothicUiTheme.ParchmentIvory);
+        detailMargin.AddChild(_prepDetailLabel);
+
+        var footer = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        footer.AddThemeConstantOverride("separation", 20);
+        rootBox.AddChild(footer);
+
+        _prepRerollBtn = new Button { CustomMinimumSize = new Vector2(260, 42) };
+        GothicUiTheme.ApplyGhostSecondaryButton(_prepRerollBtn, GothicUiTheme.BurnishedGold);
+        _prepRerollBtn.Pressed += OnPrepRerollPressed;
+        footer.AddChild(_prepRerollBtn);
+
+        _prepBeginBtn = new Button { CustomMinimumSize = new Vector2(260, 42) };
+        GothicUiTheme.ApplyCrimsonPrimaryButton(_prepBeginBtn);
+        _prepBeginBtn.Pressed += OnPrepBeginPressed;
+        footer.AddChild(_prepBeginBtn);
+    }
+
+    private void RebuildPrepBoard(ThemeBanState bans, string homeThemeId, bool isDaily)
+    {
+        var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
+        _prepTitleLabel.Text = Match3Loc.Tr(_lang, "prep.title");
+        _prepSubLabel.Text = Match3Loc.Tr(_lang, "prep.sub");
+        _prepActiveCoreTitle.Text = Match3Loc.Tr(_lang, "prep.active_core");
+        _prepActiveSupportTitle.Text = Match3Loc.Tr(_lang, "prep.active_support");
+        _prepBannedTitle.Text = Match3Loc.Tr(_lang, "prep.banned");
+        _prepBeginBtn.Text = Match3Loc.Tr(_lang, "prep.begin");
+
+        if (isDaily)
+        {
+            _prepRerollBtn.Text = Match3Loc.Tr(_lang, "prep.daily_locked");
+            _prepRerollBtn.Disabled = true;
+        }
+        else if (bans.RerollsRemaining > 0)
+        {
+            _prepRerollBtn.Text = Match3Loc.Tr(_lang, "prep.reroll");
+            _prepRerollBtn.Disabled = false;
+        }
+        else
+        {
+            _prepRerollBtn.Text = Match3Loc.Tr(_lang, "prep.reroll_done");
+            _prepRerollBtn.Disabled = true;
+        }
+
+        foreach (var c in _prepActiveCoreBox.GetChildren()) c.QueueFree();
+        foreach (var c in _prepActiveSupportBox.GetChildren()) c.QueueFree();
+        foreach (var c in _prepBannedBox.GetChildren()) c.QueueFree();
+
+        foreach (var theme in TalentCatalog.AllThemes)
+        {
+            var isBanned = bans.IsThemeBanned(theme.Id);
+            var isHome = string.Equals(theme.Id, homeThemeId, StringComparison.Ordinal);
+            var isSelected = string.Equals(theme.Id, _selectedPrepThemeId, StringComparison.Ordinal);
+            var name = isEn ? theme.NameEn : theme.NameZh;
+            var summary = isEn ? theme.SummaryEn : theme.SummaryZh;
+            var tag = isBanned
+                ? Match3Loc.Tr(_lang, "prep.ban_tag")
+                : (isHome ? Match3Loc.Tr(_lang, "prep.home_tag") : string.Empty);
+
+            var btn = new Button
+            {
+                Text = string.IsNullOrEmpty(tag) ? $"{name}\n{summary}" : $"{name}  {tag}\n{summary}",
+                Alignment = HorizontalAlignment.Left,
+                CustomMinimumSize = isBanned ? new Vector2(190, 56) : (theme.Category == ThemeCategory.Core ? new Vector2(280, 62) : new Vector2(190, 58)),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                ClipText = true
+            };
+            var borderColor = isSelected
+                ? GothicUiTheme.BrightGold
+                : (isBanned ? new Color(0.68f, 0.22f, 0.25f, 0.85f) : Color.FromHtml(theme.AccentHex));
+            GothicUiTheme.ApplyGhostSecondaryButton(btn, borderColor);
+            if (isBanned)
+                btn.AddThemeColorOverride("font_color", new Color(0.78f, 0.56f, 0.58f));
+            btn.AddThemeFontSizeOverride("font_size", 12);
+            var capturedId = theme.Id;
+            btn.Pressed += () =>
+            {
+                _selectedPrepThemeId = capturedId;
+                _renderedPrepKey = string.Empty;
+                Match3AudioManager.Play(Match3Sfx.UiClick, 1.06f);
+            };
+
+            if (isBanned)
+                _prepBannedBox.AddChild(btn);
+            else if (theme.Category == ThemeCategory.Core)
+                _prepActiveCoreBox.AddChild(btn);
+            else
+                _prepActiveSupportBox.AddChild(btn);
+        }
+
+        // Render preview of selected theme's tiered lines & standalone perks
+        var selected = TalentCatalog.FindTheme(_selectedPrepThemeId) ?? TalentCatalog.AllThemes[0];
+        var sb = new System.Text.StringBuilder();
+        var selName = isEn ? selected.NameEn : selected.NameZh;
+        var selSum = isEn ? selected.SummaryEn : selected.SummaryZh;
+        var selBanned = bans.IsThemeBanned(selected.Id);
+        sb.Append("[color=").Append(selected.AccentHex).Append("][b]").Append(selName).Append("[/b][/color]");
+        if (selBanned)
+            sb.Append("  [color=#ff5c66][b]").Append(Match3Loc.Tr(_lang, "prep.ban_tag")).Append("[/b][/color]");
+        sb.Append('\n').Append("[color=#cbbba4]").Append(selSum).Append("[/color]\n\n");
+
+        var themeNodes = TalentCatalog.GetNodesInTheme(selected.Id);
+        var lineGroups = themeNodes.Where(static n => !n.IsStandalone).GroupBy(static n => n.LineId!);
+        foreach (var grp in lineGroups)
+        {
+            var ordered = grp.OrderBy(static n => n.Tier).ToList();
+            sb.Append("[color=#f4ca6e][b]").Append(isEn ? ordered[0].NameEn : ordered[0].NameZh).Append(" (1→").Append(ordered.Count).Append(")[/b][/color]\n");
+            foreach (var n in ordered)
+            {
+                var col = n.Rarity == AugmentRarity.Prismatic ? "#e892ff" : (n.Rarity == AugmentRarity.Gold ? "#f4ca6e" : "#dcd8e6");
+                sb.Append("  [color=").Append(col).Append("]Lv.").Append(n.Tier).Append(' ').Append(isEn ? n.NameEn : n.NameZh)
+                    .Append("[/color]: ").Append(isEn ? n.DescEn : n.DescZh).Append('\n');
+            }
+            sb.Append('\n');
+        }
+
+        var perks = themeNodes.Where(static n => n.IsStandalone).ToList();
+        if (perks.Count > 0)
+        {
+            sb.Append("[color=#7cd6ff][b]").Append(isEn ? "Standalone Perks" : "主题零散专长").Append("[/b][/color]\n");
+            foreach (var p in perks)
+            {
+                sb.Append("  • [color=#f0e6d2]").Append(isEn ? p.NameEn : p.NameZh).Append("[/color]: ")
+                    .Append(isEn ? p.DescEn : p.DescZh).Append('\n');
+            }
+        }
+
+        _prepDetailLabel.Text = Match3Loc.FormatForPlatform(sb.ToString());
+    }
+
+    private void OnPrepRerollPressed()
+    {
+        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
+        if (battle is null)
+            return;
+        battle.InvokeStrategy(Match3Keys.BattlePrepRerollBansActive);
+        Match3AudioManager.Play(Match3Sfx.PaperRustle, 1.08f);
+    }
+
+    private void OnPrepBeginPressed()
+    {
+        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
+        if (battle is null)
+            return;
+        battle.InvokeStrategy(Match3Keys.BattlePrepConfirmActive);
+        Match3AudioManager.Play(Match3Sfx.BoxOpen, 1.05f);
     }
 
     private void BuildDraftOverlay(Control root)
@@ -1062,6 +1388,7 @@ public partial class Match3Hud : CanvasLayer
         if (!started)
         {
             _shopOverlay.Visible = false;
+            _prepOverlay.Visible = false;
             _draftOverlay.Visible = false;
             _gameOverOverlay.Visible = false;
             _victoryOverlay.Visible = false;
@@ -1112,6 +1439,35 @@ public partial class Match3Hud : CanvasLayer
             $"[color={shieldColor}][b][font_size=17]{Match3Loc.Tr(_lang, "hud.sanctum")} {shieldPips}  {sanctumHp}/{sanctumMaxHp}[/font_size][/b][/color]   [color=#6e5838]|[/color]   " +
             Match3Loc.FormatForPlatform($"[color=#ffe066][b]⚜ {gold}g[/b][/color]") + "   [color=#5c4a32]|[/color]   " +
             $"[color=#9b9284]{Match3Loc.Tr(_lang, "hud.score")} [color=#cfc6b4]{score}[/color]{comboText}[/color]";
+
+        var battleLevel = Math.Max(1, EntityDataReader.ReadInt(battle, Match3Keys.BattleLevel, 1));
+        var battleXp = Math.Max(0, EntityDataReader.ReadInt(battle, Match3Keys.BattleXp, 0));
+        var battleXpNext = Math.Max(10, EntityDataReader.ReadInt(battle, Match3Keys.BattleXpToNext, BattleRules.XpRequiredForLevel(battleLevel)));
+        _xpLevelLabel.Text = $"Lv.{battleLevel}";
+        _xpProgressBar.MaxValue = battleXpNext;
+        _xpProgressBar.Value = Math.Min(battleXp, battleXpNext);
+        _xpValueLabel.Text = $"{battleXp}/{battleXpNext} XP";
+
+        // Pre-Run Theme Ban Board modal
+        var banState = battle is not null && battle.TryGetData(Match3Keys.BattleThemeBansKey, out var rawBans)
+            ? rawBans
+            : ThemeBanState.Empty;
+        _prepOverlay.Visible = !gameOver && !victory && banState.PrepOpen && menuPose < 0.08f;
+        if (_prepOverlay.Visible && battle is not null)
+        {
+            var classDef = StarterClassCatalog.Resolve(EntityDataReader.ReadString(battle, Match3Keys.BattleClassId));
+            var isDailyRun = !string.IsNullOrEmpty(EntityDataReader.ReadString(battle, Match3Keys.BattleDailyDate));
+            var prepKey = $"{_lang}|{classDef.HomeThemeId}|{isDailyRun}|{banState.RerollsRemaining}|{_selectedPrepThemeId}|{string.Join(",", banState.BannedThemes)}";
+            if (!string.Equals(prepKey, _renderedPrepKey, StringComparison.Ordinal))
+            {
+                _renderedPrepKey = prepKey;
+                RebuildPrepBoard(banState, classDef.HomeThemeId, isDailyRun);
+            }
+        }
+        else
+        {
+            _renderedPrepKey = string.Empty;
+        }
 
         if (battle is not null)
         {
@@ -1223,7 +1579,7 @@ public partial class Match3Hud : CanvasLayer
             : 0f;
         _shopOverlay.Visible = shopAlpha > 0.02f;
         _shopOverlay.Modulate = new Color(1f, 1f, 1f, shopAlpha);
-        _inGameGroup.Visible = started && hudReveal > 0.02f && shopAlpha <= 0.35f && !_draftOverlay.Visible && !gameOver && !victory;
+        _inGameGroup.Visible = started && hudReveal > 0.02f && shopAlpha <= 0.35f && !_prepOverlay.Visible && !_draftOverlay.Visible && !gameOver && !victory;
         if (wantShopVisible && battle is not null)
         {
             var offersModel = battle.TryGetData(Match3Keys.BattleShopOffersKey, out var rawOffers) ? rawOffers : ShopOfferList.Empty;
@@ -1731,135 +2087,32 @@ public partial class Match3Hud : CanvasLayer
         var ascProfile = Match3Balance.GetProfile(EntityDataReader.ReadInt(battle, Match3Keys.BattleAscension));
         var requiredEvolveLevel = stats.WeaponEvolveLevel + ascProfile.WeaponEvolveLevelBonus;
 
-        // 1. Blood-Moon Forge Evolution Bar (highlights any weapon ready for Vampire-Survivors evolution!)
+        // 1. Unified Talent Tree auto-evolves weapons at Lv.5 — clear legacy manual evolve & merc-wing strips!
         foreach (var child in _shopEvolveBox.GetChildren())
             child.QueueFree();
-        foreach (var w in weapons)
-        {
-            if (!ArsenalCatalog.CanEvolve(w, accessories, requiredEvolveLevel))
-                continue;
-            var wDef = ArsenalCatalog.FindWeapon(w.Id);
-            if (wDef is null)
-                continue;
-
-            var (baseName, _) = Match3Loc.TrArsenal(_lang, wDef.Id, wDef.Name, wDef.Description, evolved: false);
-            var (evoName, _) = Match3Loc.TrArsenal(_lang, wDef.Id, wDef.EvolvedName, wDef.EvolvedDescription, evolved: true);
-            // Luminous high-contrast royal-gold-framed Blood-Moon Forge centerpiece CTA (crisp bright champagne-white sans text, >13:1 contrast!)
-            var evoBtn = new Button
-            {
-                Text = string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "shop.evolve"), baseName, evoName),
-                CustomMinimumSize = new Vector2(474, 38),
-                SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter
-            };
-            var evoNorm = GothicUiTheme.CreateSculptedButtonBox(
-                new Color(0.42f, 0.11f, 0.14f, 0.99f),
-                new Color(1.0f, 0.88f, 0.42f));
-            evoNorm.BorderWidthLeft = 2;
-            evoNorm.BorderWidthRight = 2;
-            evoNorm.BorderWidthTop = 2;
-            evoNorm.BorderWidthBottom = 2;
-            evoNorm.ShadowSize = 6;
-            evoNorm.ShadowColor = new Color(1.0f, 0.72f, 0.18f, 0.35f);
-            evoNorm.ContentMarginLeft = 20;
-            evoNorm.ContentMarginRight = 20;
-            evoNorm.ContentMarginTop = 6;
-            evoNorm.ContentMarginBottom = 6;
-            var evoHov = (StyleBoxFlat)evoNorm.Duplicate();
-            evoHov.BgColor = new Color(0.56f, 0.16f, 0.19f, 1.0f);
-            evoHov.BorderColor = new Color(1.0f, 0.96f, 0.68f);
-            var evoPress = (StyleBoxFlat)evoNorm.Duplicate();
-            evoPress.BgColor = new Color(0.28f, 0.06f, 0.08f, 1.0f);
-            evoBtn.AddThemeStyleboxOverride("normal", evoNorm);
-            evoBtn.AddThemeStyleboxOverride("hover", evoHov);
-            evoBtn.AddThemeStyleboxOverride("pressed", evoPress);
-            evoBtn.AddThemeFontSizeOverride("font_size", 16);
-            evoBtn.AddThemeColorOverride("font_color", new Color(1.0f, 0.98f, 0.88f));
-            evoBtn.AddThemeColorOverride("font_hover_color", Colors.White);
-            evoBtn.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.02f, 0.02f, 0.90f));
-            evoBtn.AddThemeConstantOverride("outline_size", 1);
-            var capturedWId = w.Id;
-            evoBtn.Pressed += () => OnShopEvolvePressed(capturedWId);
-            _shopEvolveBox.AddChild(evoBtn);
-        }
-
-        // Keep _shopEvolveBox always visible as the flex spacer between Reroll and Next Stage; spacious 102px dock height!
         _shopEvolveBox.Visible = true;
-        _shopBottomPanel.OffsetTop = -112;
+        _shopBottomPanel.OffsetTop = -98;
 
-        // 2. Shop items themselves are rendered & clicked directly as 3D beveled plaques inside
-        //    the 4 velvet compartments by ShopBox3DRenderer (zero 2D shop cards blocking the 3D box!).
-
-        // 3. Current Loadout summary + clickable Mercenary 2D wing formation buttons
+        // 2. Concise Active Talent Build Summary (Weapons + Progressing Lines + Total Talents)
+        var ownedTalents = battle.TryGetData(Match3Keys.AugmentsOwnedKey, out var ownedTList) && !ownedTList.Items.IsDefault
+            ? ownedTList.Items
+            : [];
+        var isEnShop = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
         var weaponTags = weapons.Select(w =>
         {
             var d = ArsenalCatalog.FindWeapon(w.Id);
             if (d is null)
                 return w.Id;
             var (n, _) = Match3Loc.TrArsenal(_lang, d.Id, w.Evolved ? d.EvolvedName : d.Name, d.Description, w.Evolved);
-            return w.Evolved ? $"[color=#ffd55a][b]❖ {n}[/b][/color]" : $"[color=#ffe394]{n}[/color] [color=#b4aa98]Lv.{w.Level}[/color]";
+            return w.Evolved ? $"[color=#ffd55a][b]❖ {n}[/b][/color]" : $"[color=#ffe394]{n}[/color] [color=#b4aa98]Lv.{w.Level}/5[/color]";
         });
-        var accTags = accessories.Select(aId =>
-        {
-            var d = ArsenalCatalog.FindAccessory(aId);
-            return d is null ? aId : Match3Loc.TrArsenal(_lang, d.Id, d.Name, d.Description).Name;
-        });
+        var talentCountText = isEnShop ? $"({ownedTalents.Length} Talents)" : $"（共 {ownedTalents.Length} 项天赋）";
         _shopLoadoutLabel.Text = Match3Loc.FormatForPlatform(
-            $"[color=#dccca6][b]{Match3Loc.Tr(_lang, "shop.roster")}：[/b][/color][color=#faf2e0]{string.Join("  |  ", weaponTags)}[/color]" +
-            (accessories.Length > 0 ? $"   [color=#a08452]◆[/color]   [color=#d8ecff][b]{string.Join("、", accTags)}[/b][/color]" : string.Empty));
+            $"[color=#dccca6][b]{Match3Loc.Tr(_lang, "shop.roster")} {talentCountText}:[/b][/color]  [color=#faf2e0]{string.Join("  |  ", weaponTags)}[/color]");
 
         foreach (var child in _shopMercsBox.GetChildren())
             child.QueueFree();
-        if (mercs.Count > 0)
-        {
-            var hint = new Label { Text = Match3Loc.Tr(_lang, "shop.mercs_hint"), VerticalAlignment = VerticalAlignment.Center };
-            hint.AddThemeFontSizeOverride("font_size", 13);
-            hint.AddThemeColorOverride("font_color", new Color(0.86f, 0.80f, 0.68f));
-            _shopMercsBox.AddChild(hint);
-
-            for (var i = 0; i < mercs.Count; i++)
-            {
-                var mState = mercs[i];
-                var mDef = ArsenalCatalog.FindMercenary(mState.Id);
-                var mName = mDef is not null ? Match3Loc.TrArsenal(_lang, mDef.Id, mDef.Name, mDef.Description).Name : mState.Id;
-                var wingKey = mState.WingSlot switch { > 0 => "wing.top", < 0 => "wing.bot", _ => "wing.mid" };
-                var stars = Match3Loc.FormatForPlatform(new string('★', mState.Star));
-                var (gemShape, mercAccent) = mState.Id switch
-                {
-                    "merc_crossbow" => (0, new Color(0.30f, 0.66f, 1.0f)),
-                    "merc_nun" => (1, new Color(0.24f, 0.88f, 0.48f)),
-                    "merc_paladin" => (2, new Color(1.0f, 0.68f, 0.20f)),
-                    _ => (3, new Color(0.95f, 0.34f, 0.42f))
-                };
-                var mBtn = new Button
-                {
-                    Text = $"{mName} {stars} · {Match3Loc.Tr(_lang, wingKey)}",
-                    Icon = CreateMercGemIcon(gemShape, mercAccent),
-                    CustomMinimumSize = new Vector2(0, 32)
-                };
-                var pillBox = GothicUiTheme.CreatePanelBox(
-                    new Color(0.085f, 0.056f, 0.074f, 0.94f),
-                    new Color(mercAccent.R * 0.72f + 0.20f, mercAccent.G * 0.72f + 0.18f, mercAccent.B * 0.72f + 0.16f, 0.86f),
-                    borderWidth: 1,
-                    cornerRadius: 5,
-                    shadowSize: 4);
-                pillBox.ContentMarginLeft = 11;
-                pillBox.ContentMarginRight = 12;
-                pillBox.ContentMarginTop = 4;
-                pillBox.ContentMarginBottom = 4;
-                var pillHov = (StyleBoxFlat)pillBox.Duplicate();
-                pillHov.BgColor = new Color(0.15f, 0.10f, 0.13f, 0.98f);
-                pillHov.BorderColor = GothicUiTheme.BrightGold;
-                mBtn.AddThemeStyleboxOverride("normal", pillBox);
-                mBtn.AddThemeStyleboxOverride("hover", pillHov);
-                mBtn.AddThemeStyleboxOverride("pressed", pillBox);
-                mBtn.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
-                mBtn.AddThemeColorOverride("font_hover_color", GothicUiTheme.BrightGold);
-                mBtn.AddThemeConstantOverride("h_separation", 8);
-                var capturedMercIdx = i;
-                mBtn.Pressed += () => OnShopCycleMercWingPressed(capturedMercIdx);
-                _shopMercsBox.AddChild(mBtn);
-            }
-        }
+        _shopMercsBox.Visible = false;
 
         // 4. Footer reroll button
         _shopRerollBtn.Text = freeRerolls > 0
@@ -2361,82 +2614,74 @@ public partial class Match3Hud : CanvasLayer
             return;
 
         var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
-        var weapons = battle.TryGetData(Match3Keys.BattleWeaponsKey, out var wList) && !wList.Items.IsDefault ? wList.Items : [];
-        var accessories = battle.TryGetData(Match3Keys.BattleAccessoriesKey, out var aList) && !aList.Items.IsDefault ? aList.Items : [];
-        var mercs = ArsenalCatalog.DeserializeMercenaries(EntityDataReader.ReadString(battle, Match3Keys.BattleMercenariesJson));
-        var augs = battle.TryGetData(Match3Keys.AugmentsOwnedKey, out var oList) && !oList.Items.IsDefault ? oList.Items : [];
-
+        var owned = battle.TryGetData(Match3Keys.AugmentsOwnedKey, out var oList) && !oList.Items.IsDefault ? oList.Items : [];
+        var ownedSet = new HashSet<string>(owned, StringComparer.Ordinal);
+        var bans = battle.TryGetData(Match3Keys.BattleThemeBansKey, out var bState) ? bState : ThemeBanState.Empty;
+        var level = Math.Max(1, EntityDataReader.ReadInt(battle, Match3Keys.BattleLevel, 1));
         var classDef = StarterClassCatalog.Resolve(EntityDataReader.ReadString(battle, Match3Keys.BattleClassId));
         var dailyMod = DailyRunCatalog.FindModifier(EntityDataReader.ReadString(battle, Match3Keys.BattleDailyModifierId));
 
         var left = new System.Text.StringBuilder();
         left.Append("[color=#f4ca6e][b]").Append(Match3Loc.Tr(_lang, "build.weapons")).Append("[/b][/color]\n");
-        left.Append("[color=#cbb79f]").Append(isEn ? classDef.NameEn : classDef.NameZh).Append(" - ").Append(isEn ? classDef.DescEn : classDef.DescZh).Append("[/color]\n");
+        left.Append("[color=#cbb79f]").Append(isEn ? classDef.NameEn : classDef.NameZh)
+            .Append(" · Lv.").Append(level).Append(" · ").Append(owned.Length).Append(isEn ? " Talents" : " 项天赋").Append("[/color]\n");
         if (dailyMod is not null)
-            left.Append("[color=#ff8a8a]DAILY: ").Append(isEn ? dailyMod.NameEn : dailyMod.NameZh).Append(" (").Append(isEn ? dailyMod.DescEn : dailyMod.DescZh).Append(")[/color]\n");
+            left.Append("[color=#ff8a8a]DAILY: ").Append(isEn ? dailyMod.NameEn : dailyMod.NameZh).Append("[/color]\n");
         left.Append('\n');
 
-        foreach (var w in weapons)
+        foreach (var theme in TalentCatalog.AllThemes)
         {
-            var def = ArsenalCatalog.FindWeapon(w.Id);
-            if (def is null) continue;
-            var (wName, _) = Match3Loc.TrArsenal(_lang, def.Id, w.Evolved ? def.EvolvedName : def.Name, def.Description, w.Evolved);
-            if (w.Evolved)
-            {
-                left.Append("[color=#ff8cf0]• ").Append(wName).Append("  ").Append(Match3Loc.Tr(_lang, "build.evolved_tag")).Append("[/color]\n");
-            }
-            else
-            {
-                var pairAcc = ArsenalCatalog.FindAccessory(def.PairAccessoryId);
-                var hasPair = pairAcc is not null && accessories.Contains(pairAcc.Id);
-                var pairName = pairAcc is not null ? Match3Loc.TrArsenal(_lang, pairAcc.Id, pairAcc.Name, pairAcc.Description).Name : "-";
-                var status = Match3Loc.Tr(_lang, hasPair ? "build.owned" : "build.needed");
-                var pairColor = hasPair ? "#8cff9e" : "#9c93a8";
-                left.Append("[color=#f2e4cf]• ").Append(wName).Append(" Lv.").Append(w.Level).Append("[/color]\n");
-                if (pairAcc is not null)
-                    left.Append("   [color=").Append(pairColor).Append(']').Append(string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "build.evolves_with"), pairName, status)).Append("[/color]\n");
-            }
-        }
-
-        left.Append("\n[color=#d8b46c][b]").Append(isEn ? "EVOLUTION RECIPES" : "全部超武配方").Append("[/b][/color]\n");
-        foreach (var wDef in ArsenalCatalog.AllWeapons)
-        {
-            if (wDef.IsPrismaticExclusive || string.IsNullOrEmpty(wDef.PairAccessoryId))
+            if (bans.IsThemeBanned(theme.Id))
                 continue;
-            var pairAcc = ArsenalCatalog.FindAccessory(wDef.PairAccessoryId);
-            if (pairAcc is null) continue;
-            var wN = Match3Loc.TrArsenal(_lang, wDef.Id, wDef.Name, wDef.Description).Name;
-            var aN = Match3Loc.TrArsenal(_lang, pairAcc.Id, pairAcc.Name, pairAcc.Description).Name;
-            var eN = Match3Loc.TrArsenal(_lang, wDef.Id, wDef.EvolvedName, wDef.Description, evolved: true).Name;
-            left.Append("[color=#b7a696]• ").Append(wN).Append(" + ").Append(aN).Append(" -> [color=#f4ca6e]").Append(eN).Append("[/color][/color]\n");
+
+            var nodes = TalentCatalog.GetNodesInTheme(theme.Id);
+            var lines = nodes.Where(static n => !n.IsStandalone).GroupBy(static n => n.LineId!);
+            left.Append("[color=").Append(theme.AccentHex).Append("][b]").Append(isEn ? theme.NameEn : theme.NameZh).Append("[/b][/color]\n");
+            foreach (var grp in lines)
+            {
+                var ordered = grp.OrderBy(static n => n.Tier).ToList();
+                var ownedTier = TalentCatalog.GetOwnedLineTier(grp.Key, owned);
+                var maxTier = ordered.Count;
+                var pips = new string('■', ownedTier) + new string('□', Math.Max(0, maxTier - ownedTier));
+                var displayNode = ownedTier > 0 ? ordered[ownedTier - 1] : ordered[0];
+                var lineName = isEn ? displayNode.NameEn : displayNode.NameZh;
+                var col = ownedTier >= maxTier ? "#ff9cf0" : (ownedTier > 0 ? "#f4e6c8" : "#888092");
+                var status = ownedTier >= maxTier
+                    ? (isEn ? " ★ MAXED" : " ★ 满阶")
+                    : $" Lv.{ownedTier}/{maxTier}";
+                left.Append("  [color=").Append(col).Append(']').Append(pips).Append("  ").Append(lineName).Append(status).Append("[/color]\n");
+            }
         }
         _buildLeftLabel.Text = Match3Loc.FormatForPlatform(left.ToString());
 
         var right = new System.Text.StringBuilder();
         right.Append("[color=#f4ca6e][b]").Append(Match3Loc.Tr(_lang, "build.relics_mercs")).Append("[/b][/color]\n");
-        foreach (var accId in accessories)
+        var ownedPerks = owned
+            .Select(TalentCatalog.FindNode)
+            .Where(static n => n is not null && n.IsStandalone)
+            .ToList();
+        if (ownedPerks.Count == 0)
         {
-            var aDef = ArsenalCatalog.FindAccessory(accId);
-            if (aDef is null) continue;
-            var (aName, aDesc) = Match3Loc.TrArsenal(_lang, aDef.Id, aDef.Name, aDef.Description);
-            right.Append("[color=#9ad8ff]• ").Append(aName).Append("[/color] [color=#b4a8b8]- ").Append(aDesc).Append("[/color]\n");
+            right.Append("[color=#8e8599]").Append(isEn ? "(No standalone theme perks acquired yet)" : "（尚未获取主题零散专长）").Append("[/color]\n");
         }
-        foreach (var m in mercs)
+        else
         {
-            var mDef = ArsenalCatalog.FindMercenary(m.Id);
-            if (mDef is null) continue;
-            var (mName, _) = Match3Loc.TrArsenal(_lang, mDef.Id, mDef.Name, mDef.Description);
-            right.Append("[color=#a4f5a8]• ").Append(mName).Append(' ').Append(new string('*', Math.Max(1, m.Star))).Append("[/color]\n");
+            foreach (var p in ownedPerks)
+            {
+                if (p is null) continue;
+                var col = p.Rarity == AugmentRarity.Prismatic ? "#f08cff" : (p.Rarity == AugmentRarity.Gold ? "#f4ca6e" : "#dcd8e4");
+                right.Append("[color=").Append(col).Append("]• ").Append(isEn ? p.NameEn : p.NameZh).Append("[/color] [color=#aba2b2]- ")
+                    .Append(isEn ? p.DescEn : p.DescZh).Append("[/color]\n");
+            }
         }
 
-        right.Append("\n[color=#f4ca6e][b]").Append(Match3Loc.Tr(_lang, "build.augments")).Append(" (").Append(augs.Length).Append(")[/b][/color]\n");
-        foreach (var augId in augs)
+        right.Append("\n[color=#ff6870][b]").Append(Match3Loc.Tr(_lang, "build.augments")).Append("[/b][/color]\n");
+        foreach (var bannedId in bans.BannedThemes)
         {
-            var aDef = AugmentCatalog.Find(augId);
-            if (aDef is null) continue;
-            var (an, ad, _) = Match3Loc.TrAugment(_lang, aDef);
-            var col = aDef.Rarity == AugmentRarity.Prismatic ? "#f08cff" : (aDef.Rarity == AugmentRarity.Gold ? "#f4ca6e" : "#dcd8e4");
-            right.Append("[color=").Append(col).Append("]• ").Append(an).Append("[/color] [color=#aba2b2]- ").Append(ad).Append("[/color]\n");
+            var bt = TalentCatalog.FindTheme(bannedId);
+            if (bt is null) continue;
+            right.Append("[color=#b5787e]✕ ").Append(isEn ? bt.NameEn : bt.NameZh).Append(" — ")
+                .Append(isEn ? bt.SummaryEn : bt.SummaryZh).Append("[/color]\n");
         }
         _buildRightLabel.Text = Match3Loc.FormatForPlatform(right.ToString());
     }
