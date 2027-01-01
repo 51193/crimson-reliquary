@@ -703,18 +703,18 @@ public partial class ShopBox3DRenderer : Node
             var descLbl = new Label3D
             {
                 Font = _cjkFont,
-                FontSize = 36,
-                PixelSize = 0.0080f,
+                FontSize = 30,
+                PixelSize = 0.0070f,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                LineSpacing = 2.0f,
-                Width = (baySize.X - 1.56f) / 0.0080f,
+                LineSpacing = 1.0f,
+                Width = (baySize.X - 1.82f) / 0.0070f,
                 Modulate = new Color(0.99f, 0.96f, 0.90f),
                 OutlineModulate = new Color(0.02f, 0.01f, 0.02f),
-                OutlineSize = 6,
-                Position = new Vector3(textLeftX, 0.165f, baySize.Z * 0.5f + 0.036f),
+                OutlineSize = 5,
+                Position = new Vector3(textLeftX, 0.215f, baySize.Z * 0.5f + 0.036f),
                 Shaded = false
             };
             root.AddChild(descLbl);
@@ -980,7 +980,10 @@ public partial class ShopBox3DRenderer : Node
             slot.TitleLabel.Modulate = offer.Purchased
                 ? new Color(0.45f, 0.44f, 0.48f)
                 : (isPair ? GothicUiTheme.BrightGold : GothicUiTheme.ParchmentIvory);
-            slot.DescLabel.Text = desc;
+            var cleanDesc = Match3Loc.FormatForPlatform(desc);
+            slot.DescLabel.FontSize = cleanDesc.Length > 68 ? 22 : (cleanDesc.Length > 48 ? 26 : 30);
+            slot.DescLabel.Text = cleanDesc;
+            slot.TitleLabel.FontSize = slot.TitleLabel.Text.Length > 24 ? 28 : 34;
             slot.DescLabel.Width = (slot.Size.X - 1.56f) / 0.0080f;
             slot.DescLabel.Modulate = offer.Purchased ? new Color(0.36f, 0.35f, 0.40f) : new Color(0.97f, 0.94f, 0.86f);
 

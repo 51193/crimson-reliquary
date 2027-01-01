@@ -10,6 +10,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
     <link rel="shortcut icon" href="favicon.ico">
+    <link rel="preload" as="image" href="loading_keyart.jpg">
     <script>
         const TWODOG_PCK_GZ = false;
         const twodogGz = TWODOG_PCK_GZ && typeof DecompressionStream !== 'undefined';
@@ -57,7 +58,7 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            background: radial-gradient(circle at 50% 35%, #2a0d16 0%, #09060b 75%);
+            background: #09060b;
             color: #f2e4cf;
             font-size: 1.05rem;
             padding: 2rem;
@@ -67,61 +68,73 @@
         #status {
             position: absolute;
             inset: 0;
-            background:
-                radial-gradient(circle at 50% 34%, rgba(155, 24, 42, 0.34) 0%, rgba(32, 10, 18, 0.65) 40%, #08050a 78%);
+            background: #08050a url('loading_keyart.jpg') center center / cover no-repeat;
             display: flex;
             flex-direction: column;
-            justify-content: center;
+            justify-content: flex-end;
             align-items: center;
-            gap: 1.05rem;
-            padding: 1.5rem;
+            padding: 1.5rem 1.5rem 2.2rem;
             box-sizing: border-box;
         }
 
-        .crest-wrap {
-            position: relative;
-            width: clamp(86px, 16vmin, 136px);
-            height: clamp(86px, 16vmin, 136px);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            filter: drop-shadow(0 0 22px rgba(205, 38, 60, 0.45));
-            animation: crest-breathe 2.8s ease-in-out infinite;
+        #status::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                180deg,
+                rgba(8, 5, 10, 0.35) 0%,
+                rgba(8, 5, 10, 0.08) 38%,
+                rgba(8, 5, 10, 0.62) 68%,
+                rgba(7, 4, 9, 0.94) 100%
+            );
+            pointer-events: none;
         }
 
-        @keyframes crest-breathe {
-            0%, 100% { transform: scale(1); opacity: 0.96; }
-            50% { transform: scale(1.04); opacity: 0.78; }
+        .status-card {
+            position: relative;
+            z-index: 1;
+            width: min(92%, 620px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.65rem;
+            background: rgba(12, 7, 14, 0.72);
+            border: 1px solid rgba(218, 168, 92, 0.45);
+            border-radius: 10px;
+            padding: 1rem 1.5rem 1.1rem;
+            box-shadow: 0 12px 42px rgba(0, 0, 0, 0.80);
+            backdrop-filter: blur(4px);
         }
 
         .title-main {
-            font-size: clamp(1.45rem, 4.2vw, 2.35rem);
+            font-size: clamp(1.35rem, 3.8vw, 2.15rem);
             letter-spacing: 0.16em;
             text-transform: uppercase;
-            color: #f6e3be;
-            text-shadow: 0 2px 18px rgba(210, 42, 58, 0.55), 0 1px 0 #1c0c10;
+            color: #f8e5bf;
+            text-shadow: 0 2px 18px rgba(215, 42, 58, 0.65), 0 1px 0 #1c0c10;
             margin: 0;
             text-align: center;
         }
 
         .title-sub {
             font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-            font-size: clamp(0.75rem, 1.5vw, 0.92rem);
-            letter-spacing: 0.18em;
+            font-size: clamp(0.72rem, 1.4vw, 0.86rem);
+            letter-spacing: 0.16em;
             text-transform: uppercase;
-            color: #c89f86;
-            margin: -0.45rem 0 0.25rem;
+            color: #d6b296;
+            margin: -0.35rem 0 0.15rem;
             text-align: center;
         }
 
         #status-bar {
             position: relative;
-            width: min(74%, 380px);
+            width: min(92%, 440px);
             height: 8px;
             border-radius: 999px;
             overflow: hidden;
-            background: rgba(255, 224, 194, 0.10);
-            border: 1px solid rgba(218, 168, 92, 0.42);
+            background: rgba(255, 224, 194, 0.12);
+            border: 1px solid rgba(218, 168, 92, 0.48);
             box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.75);
             display: none;
         }
@@ -139,8 +152,8 @@
             bottom: 0;
             width: 8%;
             border-radius: 999px;
-            background: linear-gradient(90deg, #8b1424 0%, #d93444 55%, #f4be68 100%);
-            box-shadow: 0 0 12px rgba(235, 76, 86, 0.7);
+            background: linear-gradient(90deg, #8b1424 0%, #dc3545 55%, #f6c46a 100%);
+            box-shadow: 0 0 12px rgba(235, 76, 86, 0.75);
             transition: width 0.22s ease-out;
         }
 
@@ -157,33 +170,29 @@
         #status-label {
             font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
             font-size: 0.84rem;
-            color: #e4c9a0;
-            letter-spacing: 0.05em;
+            color: #f0d7ac;
+            letter-spacing: 0.04em;
             min-height: 1.2em;
         }
 
         #status-tip {
-            max-width: min(84%, 520px);
             text-align: center;
             font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-            font-size: 0.82rem;
-            line-height: 1.5;
-            color: #bfa69b;
-            background: rgba(24, 12, 18, 0.72);
-            border: 1px solid rgba(196, 148, 86, 0.24);
-            border-radius: 6px;
-            padding: 0.6rem 1rem;
-            margin-top: 0.25rem;
+            font-size: 0.80rem;
+            line-height: 1.45;
+            color: #cbb6a8;
         }
 
         .powered-footer {
-            position: absolute;
-            bottom: 14px;
+            position: relative;
+            z-index: 1;
+            margin-top: 0.55rem;
             font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-            font-size: 0.72rem;
+            font-size: 0.70rem;
             letter-spacing: 0.14em;
             text-transform: uppercase;
-            color: rgba(212, 182, 142, 0.56);
+            color: rgba(226, 198, 156, 0.65);
+            text-shadow: 0 1px 4px #000;
         }
 
         #status-notice {
@@ -193,15 +202,11 @@
             color: #f8e7dc;
             font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
             line-height: 1.45;
-            margin: 0 1.5rem;
-            padding: 1rem 1.25rem;
+            padding: 0.85rem 1.1rem;
             text-align: center;
-            max-width: 540px;
+            width: 100%;
+            box-sizing: border-box;
             display: none;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .crest-wrap { animation: none; }
         }
     </style>
 </head>
@@ -212,32 +217,18 @@
     <noscript>JavaScript is required to run Crimson Reliquary.</noscript>
 
     <div id="status">
-        <div class="crest-wrap" aria-hidden="true">
-            <svg viewBox="0 0 120 120" width="100%" height="100%">
-                <defs>
-                    <radialGradient id="bloodMoon" cx="42%" cy="38%" r="58%">
-                        <stop offset="0%" stop-color="#ff6b6b" />
-                        <stop offset="52%" stop-color="#a81628" />
-                        <stop offset="100%" stop-color="#36060e" />
-                    </radialGradient>
-                </defs>
-                <circle cx="60" cy="60" r="52" fill="none" stroke="#d8a856" stroke-width="2" opacity="0.7" />
-                <circle cx="60" cy="60" r="44" fill="url(#bloodMoon)" stroke="#f0c878" stroke-width="1.5" />
-                <path d="M60 18 L74 52 L60 102 L46 52 Z" fill="rgba(255,235,205,0.16)" stroke="#f2cc7c" stroke-width="1.4" />
-                <polygon points="60,34 76,60 60,86 44,60" fill="rgba(16,6,12,0.55)" stroke="#ffd68a" stroke-width="1.8" />
-                <circle cx="60" cy="60" r="6" fill="#ffcf76" />
-            </svg>
+        <div class="status-card">
+            <h1 class="title-main">Crimson Reliquary</h1>
+            <div class="title-sub">3D Gothic Match-3 Horde Roguelike</div>
+            <div id="status-bar" class="indeterminate">
+                <div id="status-fill"></div>
+                <progress id="status-progress"></progress>
+            </div>
+            <div id="status-label">Awakening the Sanctum...</div>
+            <div id="status-tip">Tip: Match 4+ or L/T shapes to forge Line Lasers, Bombs, and Color Bombs.</div>
+            <div id="status-notice"></div>
         </div>
-        <h1 class="title-main">Crimson Reliquary</h1>
-        <div class="title-sub">3D Gothic Match-3 Horde Roguelike</div>
-        <div id="status-bar" class="indeterminate">
-            <div id="status-fill"></div>
-            <progress id="status-progress"></progress>
-        </div>
-        <div id="status-label">Awakening the Sanctum...</div>
-        <div id="status-tip">Tip: Match 4+ or L/T shapes to forge Line Lasers, Bombs, and Color Bombs that devastate the horde.</div>
-        <div id="status-notice"></div>
-        <div class="powered-footer">Powered by Origo Runtime</div>
+        <div class="powered-footer">Powered by Origo Runtime · Press F9 or add ?debug=1 for Debug Room</div>
     </div>
 
     <script src="godot.js"></script>
@@ -267,10 +258,10 @@
 
             const TIPS = [
                 'Tip: Match 4+ or L/T shapes to forge Line Lasers, Bombs, and Color Bombs.',
-                'Tip: Each gem color empowers a matching Mercenary — Amethyst matches trigger Synergy Bursts!',
-                'Tip: Pair matching Weapons and Relics in the Black Market to evolve devastating Super Weapons.',
-                'Tip: Watch for crimson Boss Ritual runes on the board — match inside them to interrupt and stun!',
-                'Tip: Press Tab in combat to inspect your active build, weapon evolutions, and color synergies.'
+                'Tip: Defend the luminous white Sanctum barrier — enemies breaching it damage your Shield!',
+                'Tip: Watch for crimson Boss Ritual runes on the board — match inside that row to INTERRUPT & STUN!',
+                'Tip: Press Tab in combat to inspect your active build and progressions.',
+                'Tip: Click the parchment folio on the study desk to switch between English and 中文 anytime.'
             ];
             let tipIdx = Math.floor(Math.random() * TIPS.length);
             statusTip.textContent = TIPS[tipIdx];
@@ -339,27 +330,6 @@
                 }
             }
 
-            function startWithGzPack(fileSizes, makeEngine) {
-                return fetch('godot.pck.gz').then((response) => {
-                    if (!response.ok) return makeEngine('').startGame({});
-                    const engine = makeEngine('.gz');
-                    const total = fileSizes['godot.pck.gz'] || Number(response.headers.get('Content-Length')) || 0;
-                    let loaded = 0;
-                    const body = total > 0 ? response.body.pipeThrough(new TransformStream({
-                        transform(chunk, controller) {
-                            loaded += chunk.byteLength;
-                            engineProgress(loaded, total);
-                            controller.enqueue(chunk);
-                        },
-                    })) : response.body;
-                    const pack = new Response(body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-                    return Promise.all([
-                        engine.init(GODOT_CONFIG['executable']),
-                        pack.then((buffer) => engine.preloadFile(buffer, 'godot.pck')),
-                    ]).then(() => engine.start({ 'args': ['--main-pack', 'godot.pck'].concat(GODOT_CONFIG['args']) }));
-                });
-            }
-
             const missing = Engine.getMissingFeatures({
                 threads: GODOT_THREADS_ENABLED,
                 renderingDriver: GODOT_CONFIG['renderingDriver'],
@@ -381,9 +351,7 @@
                         return new Engine(GODOT_CONFIG);
                     };
                     setStatusMode('progress');
-                    const started = twodogGz
-                        ? startWithGzPack(fileSizes, makeEngine)
-                        : makeEngine('').startGame({});
+                    const started = makeEngine('').startGame({});
                     if (Engine.reportsFrames) {
                         const onFrame = (event) => {
                             if (event.detail > 4) {

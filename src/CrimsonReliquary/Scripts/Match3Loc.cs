@@ -388,50 +388,54 @@ public static class Match3Loc
             : (def.Name, def.Description, def.ChainBadge);
     }
 
-    private static SystemFont? _displaySerifFont;
+    private static Font? _bundledUiFont;
+    private static Font? _displaySerifFont;
+
+    /// <summary>Gets the bundled bilingual CJK + Latin UI font (consistent across Desktop and WebAssembly).</summary>
+    public static Font GetUiFont()
+    {
+        if (_bundledUiFont is not null && GodotObject.IsInstanceValid(_bundledUiFont))
+            return _bundledUiFont;
+
+        var loaded = ResourceLoader.Exists("res://Assets/Fonts/UiSansCJK.ttf")
+            ? ResourceLoader.Load<FontFile>("res://Assets/Fonts/UiSansCJK.ttf")
+            : null;
+        if (loaded is not null)
+        {
+            _bundledUiFont = loaded;
+            return _bundledUiFont;
+        }
+
+        _bundledUiFont = ThemeDB.FallbackFont;
+        return _bundledUiFont;
+    }
 
     /// <summary>Gets a Gothic CJK-capable serif display font for ceremonial titles, tarot headers, and scrolls.</summary>
     public static Font GetDisplaySerifFont()
     {
-        if (OS.HasFeature("web"))
-            return ThemeDB.FallbackFont;
+        if (_displaySerifFont is not null && GodotObject.IsInstanceValid(_displaySerifFont))
+            return _displaySerifFont;
 
-        return _displaySerifFont ??= new SystemFont
+        var uiFallback = GetUiFont();
+        var serif = ResourceLoader.Exists("res://Assets/Fonts/GothicDisplaySerif.ttf")
+            ? ResourceLoader.Load<FontFile>("res://Assets/Fonts/GothicDisplaySerif.ttf")
+            : null;
+        if (serif is not null)
         {
-            FontNames =
-            [
-                "Noto Serif CJK SC",
-                "Source Han Serif SC",
-                "Songti SC",
-                "SimSun",
-                "Noto Sans CJK SC",
-                "Serif"
-            ]
-        };
+            if (uiFallback is not null && !ReferenceEquals(uiFallback, serif))
+                serif.Fallbacks = [uiFallback];
+            _displaySerifFont = serif;
+            return _displaySerifFont;
+        }
+
+        _displaySerifFont = uiFallback;
+        return _displaySerifFont;
     }
 
-    /// <summary>Creates a Godot <see cref="Theme" /> configured with CJK-capable system fonts.</summary>
-    public static Theme CreateLocalizedTheme()
+    /// <summary>Creates a Godot <see cref="Theme" /> configured with the bundled bilingual font.</summary>
+    public static Theme CreateLocalizedTheme() => new()
     {
-        Font font = OS.HasFeature("web")
-            ? ThemeDB.FallbackFont
-            : new SystemFont
-            {
-                FontNames =
-                [
-                    "Noto Sans CJK SC",
-                    "Microsoft YaHei",
-                    "PingFang SC",
-                    "WenQuanYi Micro Hei",
-                    "Droid Sans Fallback",
-                    "Sans-Serif"
-                ]
-            };
-
-        return new Theme
-        {
-            DefaultFont = font,
-            DefaultFontSize = 16
-        };
-    }
+        DefaultFont = GetUiFont(),
+        DefaultFontSize = 16
+    };
 }

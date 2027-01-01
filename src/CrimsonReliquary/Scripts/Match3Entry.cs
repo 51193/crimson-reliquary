@@ -53,6 +53,8 @@ public partial class Match3Entry : OrigoDefaultEntry
         if (string.Equals(OS.GetEnvironment("CRIMSON_RELIQUARY_SMOKE"), "1", StringComparison.Ordinal))
             AddChild(new Match3SmokeRunner(this));
 
+        AddChild(new DebugShowcaseController(this));
+
         var auditDir = OS.GetEnvironment("ORIGO_MATCH3_VISUAL_AUDIT_DIR");
         if (!string.IsNullOrWhiteSpace(auditDir))
             AddChild(new Match3VisualAuditRunner(this, auditDir));

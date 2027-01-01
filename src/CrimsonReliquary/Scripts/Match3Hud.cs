@@ -2134,9 +2134,28 @@ public partial class Match3Hud : CanvasLayer
         norm.ContentMarginTop = 3;
         norm.ContentMarginBottom = 3;
         var hov = (StyleBoxFlat)norm.Duplicate();
-        hov.BgColor = new Color(0.17f, 0.11f, 0.16f, 0.98f);
-        hov.BorderColor = GothicUiTheme.BurnishedGold;
+        hov.BgColor = new Color(0.18f, 0.10f, 0.15f, 0.98f);
+        hov.BorderColor = GothicUiTheme.BrightGold;
+        var prs = (StyleBoxFlat)norm.Duplicate();
+        prs.BgColor = new Color(0.26f, 0.085f, 0.135f, 1.0f);
+        prs.BorderColor = GothicUiTheme.BrightGold;
+        var foc = (StyleBoxFlat)norm.Duplicate();
+        foc.BgColor = new Color(0.11f, 0.105f, 0.175f, 0.98f);
+        foc.BorderColor = GothicUiTheme.BurnishedGold;
+        var dis = (StyleBoxFlat)norm.Duplicate();
+        dis.BgColor = new Color(0.055f, 0.055f, 0.085f, 0.72f);
+        dis.BorderColor = new Color(0.26f, 0.25f, 0.30f);
         btn.AddThemeStyleboxOverride("hover", hov);
+        btn.AddThemeStyleboxOverride("pressed", prs);
+        btn.AddThemeStyleboxOverride("focus", foc);
+        btn.AddThemeStyleboxOverride("disabled", dis);
+        btn.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
+        btn.AddThemeColorOverride("font_hover_color", GothicUiTheme.BrightGold);
+        btn.AddThemeColorOverride("font_focus_color", GothicUiTheme.ParchmentIvory);
+        btn.AddThemeColorOverride("font_pressed_color", Colors.White);
+        btn.AddThemeColorOverride("font_hover_pressed_color", GothicUiTheme.BrightGold);
+        btn.AddThemeColorOverride("font_disabled_color", new Color(0.48f, 0.48f, 0.54f));
+        btn.AddThemeConstantOverride("outline_size", 0);
         btn.Pressed += () =>
         {
             Match3AudioManager.Play(Match3Sfx.UiClick);
