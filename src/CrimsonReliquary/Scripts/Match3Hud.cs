@@ -988,7 +988,7 @@ public partial class Match3Hud : CanvasLayer
         if (battle is null)
             return;
         battle.InvokeStrategy(Match3Keys.BattlePrepRerollBansActive);
-        Match3AudioManager.Play(Match3Sfx.PaperRustle, 1.08f);
+        Match3AudioManager.Play(Match3Sfx.BanReroll, 1.0f);
     }
 
     private void OnPrepBeginPressed()
@@ -1718,7 +1718,10 @@ public partial class Match3Hud : CanvasLayer
 
         // ── Boss Blood Ritual Banner & Interrupt Feedback ─────────────
         var showRitual = ritualRow >= 0 && started && !gameOver && !victory && !shopOpen && menuPose < 0.08f;
+        var wasRitualVisible = _ritualBannerPanel.Visible;
         _ritualBannerPanel.Visible = showRitual;
+        if (showRitual && !wasRitualVisible)
+            Match3AudioManager.Play(Match3Sfx.RitualWarning, 1.0f);
         if (showRitual)
         {
             var rTimer = MathF.Max(0f, EntityDataReader.ReadFloat(battle, Match3Keys.BattleBossRitualTimer));
