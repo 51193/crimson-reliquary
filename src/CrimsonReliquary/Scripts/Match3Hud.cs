@@ -282,8 +282,8 @@ public partial class Match3Hud : CanvasLayer
         panel.OffsetLeft = 18;
         panel.OffsetTop = 10;
         panel.OffsetRight = 18;
-        panel.OffsetBottom = 68;
-        panel.CustomMinimumSize = new Vector2(0, 58);
+        panel.OffsetBottom = 78;
+        panel.CustomMinimumSize = new Vector2(0, 68);
         panel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
             new Color(0.055f, 0.048f, 0.080f, 0.90f),
             GothicUiTheme.BurnishedGold,
