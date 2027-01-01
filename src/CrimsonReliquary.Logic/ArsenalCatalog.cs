@@ -128,8 +128,8 @@ public static class ArsenalCatalog
     public const int MaxAccessorySlots = 4;
     public const int DefaultMaxMercenaries = 3;
     public const int DefaultEvolveLevel = 4;
-    public const int ShopShelfRows = 4;
-    public const int ShopShelfCols = 3;
+    public const int ShopShelfRows = 3;
+    public const int ShopShelfCols = 4;
     public const int ShopShelfTotalSlots = ShopShelfRows * ShopShelfCols;
 
     private static readonly JsonSerializerOptions _jsonOptions = new()
@@ -518,10 +518,11 @@ public static class ArsenalCatalog
         HashSet<string> usedIds,
         Func<int, int> nextInt)
     {
-        var rowStart = row * ShopShelfCols;
+        const int legacyCols = 3;
+        var rowStart = row * legacyCols;
         var lockedCount = 0;
-        var openBays = new List<int>(ShopShelfCols);
-        for (var col = 0; col < ShopShelfCols; col++)
+        var openBays = new List<int>(legacyCols);
+        for (var col = 0; col < legacyCols; col++)
         {
             var idx = rowStart + col;
             if (grid[idx] is not null)
@@ -559,8 +560,9 @@ public static class ArsenalCatalog
             ShopOfferKind.Mercenary => 2,
             _ => 3
         };
-        var rowStart = row * ShopShelfCols;
-        for (var col = 0; col < ShopShelfCols; col++)
+        const int legacyCols = 3;
+        var rowStart = row * legacyCols;
+        for (var col = 0; col < legacyCols; col++)
         {
             if (grid[rowStart + col] is null)
                 return rowStart + col;

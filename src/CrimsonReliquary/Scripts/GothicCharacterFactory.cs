@@ -1371,7 +1371,7 @@ void fragment() {
             CullMode = BaseMaterial3D.CullModeEnum.Disabled
         };
         var lampBrassMat = CreatePbrMaterial("pbr_bronze", new Color(0.92f, 0.76f, 0.42f), metallic: 0.78f, roughness: 0.34f, normalScale: 0.35f, uvScale: 0.55f, specular: 0.46f);
-        float[] galleryLampXs = [1.69f, 7.59f, 13.49f];
+        float[] galleryLampXs = [-0.85f, 5.55f, 11.95f];
         for (var li = 0; li < galleryLampXs.Length; li++)
         {
             var lx = galleryLampXs[li];
@@ -1481,17 +1481,16 @@ void fragment() {
             });
         }
 
-        // 3. 4-row 3D damask-velvet lined storage compartments (Weapons, Relic, Mercenary, Supply) aligned to 4 physical walnut shelves!
+        // 3. Symmetrical 3-row damask-velvet lined storage compartments (3×4 = 12 spacious equal curio cubbies!)
         Color[] trayTints =
         [
-            new(1.02f, 0.72f, 0.56f), // Weapons Rack (warm amber-crimson velvet)
-            new(0.84f, 0.74f, 0.96f), // Relic Tray (royal garnet-violet velvet)
-            new(1.04f, 0.62f, 0.70f), // Mercenary Compartment (blood-crimson velvet)
-            new(0.92f, 0.68f, 0.92f)  // Supply & Scroll Compartment (amethyst-crimson velvet)
+            new(0.96f, 0.64f, 0.62f),
+            new(0.88f, 0.62f, 0.74f),
+            new(0.94f, 0.60f, 0.66f)
         ];
-        float[] trayRowYs = [4.04f, 1.52f, -1.00f, -3.52f];
-        const float trayH = 2.32f;
-        for (var row = 0; row < 4; row++)
+        float[] trayRowYs = [3.26f, 0.12f, -3.02f];
+        const float trayH = 2.94f;
+        for (var row = 0; row < 3; row++)
         {
             var velvetMat = CreatePbrMaterial("pbr_velvet", trayTints[row], metallic: 0.0f, roughness: 0.96f, normalScale: 0.32f, uvScale: 0.30f, specular: 0.04f);
             boxRoot.AddChild(new MeshInstance3D
@@ -1503,8 +1502,8 @@ void fragment() {
             });
         }
 
-        // 4 sturdy chamfered walnut & engraved-bronze 3D display shelves physically supporting each row's curio stands!
-        float[] dividerYs = [2.80f, 0.28f, -2.24f, -4.76f];
+        // 3 sturdy chamfered walnut & engraved-bronze 3D display shelves physically supporting each row's curio stands!
+        float[] dividerYs = [1.69f, -1.45f, -4.59f];
         foreach (var dy in dividerYs)
         {
             boxRoot.AddChild(new MeshInstance3D

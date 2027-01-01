@@ -82,7 +82,7 @@ public partial class Match3Hud : CanvasLayer
     private Label _draftSubtitleLabel = null!;
     private HBoxContainer _draftCardsBox = null!;
 
-    // Pre-Run Theme Ban Preparation modal (5 Active Core + 4 Active Support vs 5 Wax-Sealed Banned)
+    // Pre-Run Theme Ban Preparation modal (AAA Gothic Grimoire War-Table: 5 Core + 4 Support vs 5 Wax-Sealed)
     private ColorRect _prepOverlay = null!;
     private Label _prepTitleLabel = null!;
     private Label _prepSubLabel = null!;
@@ -92,7 +92,7 @@ public partial class Match3Hud : CanvasLayer
     private GridContainer _prepActiveCoreBox = null!;
     private GridContainer _prepActiveSupportBox = null!;
     private GridContainer _prepBannedBox = null!;
-    private RichTextLabel _prepDetailLabel = null!;
+    private VBoxContainer _prepInspectorBox = null!;
     private Button _prepRerollBtn = null!;
     private Button _prepBeginBtn = null!;
     private string _selectedPrepThemeId = "silver_order";
@@ -716,7 +716,7 @@ public partial class Match3Hud : CanvasLayer
         _prepOverlay = new ColorRect
         {
             Name = "PreRunThemeBanOverlay",
-            Color = new Color(0.018f, 0.012f, 0.030f, 0.78f),
+            Color = new Color(0.014f, 0.009f, 0.022f, 0.72f),
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Stop
         };
@@ -727,46 +727,93 @@ public partial class Match3Hud : CanvasLayer
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _prepOverlay.AddChild(center);
 
-        var card = new PanelContainer { CustomMinimumSize = new Vector2(1140, 660) };
-        card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.052f, 0.034f, 0.064f, 0.98f),
+        // Outer bound leather-walnut & burnished-gold Grimoire Folio frame
+        var outerFrame = new PanelContainer { CustomMinimumSize = new Vector2(1188, 692) };
+        outerFrame.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.092f, 0.038f, 0.044f, 0.98f),
             GothicUiTheme.BurnishedGold,
             borderWidth: 2,
             cornerRadius: 8,
-            shadowSize: 28,
-            shadowColor: new Color(0f, 0f, 0f, 0.88f)));
-        center.AddChild(card);
+            shadowSize: 34,
+            shadowColor: new Color(0f, 0f, 0f, 0.90f)));
+        center.AddChild(outerFrame);
+
+        var outerPad = new MarginContainer();
+        outerPad.AddThemeConstantOverride("margin_left", 7);
+        outerPad.AddThemeConstantOverride("margin_right", 7);
+        outerPad.AddThemeConstantOverride("margin_top", 7);
+        outerPad.AddThemeConstantOverride("margin_bottom", 7);
+        outerFrame.AddChild(outerPad);
+
+        var innerFolio = new PanelContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        innerFolio.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.044f, 0.026f, 0.048f, 0.98f),
+            new Color(0.66f, 0.49f, 0.25f, 0.78f),
+            borderWidth: 1,
+            cornerRadius: 5,
+            shadowSize: 0));
+        outerPad.AddChild(innerFolio);
 
         var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 24);
-        margin.AddThemeConstantOverride("margin_right", 24);
-        margin.AddThemeConstantOverride("margin_top", 18);
-        margin.AddThemeConstantOverride("margin_bottom", 18);
-        card.AddChild(margin);
+        margin.AddThemeConstantOverride("margin_left", 22);
+        margin.AddThemeConstantOverride("margin_right", 22);
+        margin.AddThemeConstantOverride("margin_top", 14);
+        margin.AddThemeConstantOverride("margin_bottom", 14);
+        innerFolio.AddChild(margin);
 
         var rootBox = new VBoxContainer();
         rootBox.AddThemeConstantOverride("separation", 10);
         margin.AddChild(rootBox);
 
+        // Ceremonial Grimoire Crest Header
+        var headerBox = new VBoxContainer();
+        headerBox.AddThemeConstantOverride("separation", 3);
+        rootBox.AddChild(headerBox);
+
+        var titleBand = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        titleBand.AddThemeConstantOverride("separation", 14);
+        headerBox.AddChild(titleBand);
+
+        var flL = new Label { Text = Match3Loc.FormatForPlatform("✦ ───") };
+        flL.AddThemeFontSizeOverride("font_size", 13);
+        flL.AddThemeColorOverride("font_color", new Color(0.84f, 0.66f, 0.34f, 0.85f));
+        titleBand.AddChild(flL);
+
         _prepTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        GothicUiTheme.StyleGildedTitle(_prepTitleLabel, 26, GothicUiTheme.BrightGold);
-        rootBox.AddChild(_prepTitleLabel);
+        GothicUiTheme.StyleGildedTitle(_prepTitleLabel, 25, GothicUiTheme.BrightGold);
+        titleBand.AddChild(_prepTitleLabel);
+
+        var flR = new Label { Text = Match3Loc.FormatForPlatform("─── ✦") };
+        flR.AddThemeFontSizeOverride("font_size", 13);
+        flR.AddThemeColorOverride("font_color", new Color(0.84f, 0.66f, 0.34f, 0.85f));
+        titleBand.AddChild(flR);
 
         _prepSubLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        _prepSubLabel.AddThemeFontSizeOverride("font_size", 14);
+        _prepSubLabel.AddThemeFontSizeOverride("font_size", 13);
         _prepSubLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
-        rootBox.AddChild(_prepSubLabel);
+        headerBox.AddChild(_prepSubLabel);
 
+        rootBox.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(0, 1),
+            Color = new Color(0.76f, 0.58f, 0.28f, 0.48f)
+        });
+
+        // Two-Page Open Grimoire Spread (Left Illustrated Relic Cards | Center Spine | Right Illuminated Inspector)
         var columns = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        columns.AddThemeConstantOverride("separation", 16);
+        columns.AddThemeConstantOverride("separation", 12);
         rootBox.AddChild(columns);
 
-        var leftCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.65f };
-        leftCol.AddThemeConstantOverride("separation", 8);
+        var leftCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.62f };
+        leftCol.AddThemeConstantOverride("separation", 7);
         columns.AddChild(leftCol);
 
         _prepActiveCoreTitle = new Label();
-        _prepActiveCoreTitle.AddThemeFontSizeOverride("font_size", 14);
+        _prepActiveCoreTitle.AddThemeFontSizeOverride("font_size", 13);
         _prepActiveCoreTitle.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
         leftCol.AddChild(_prepActiveCoreTitle);
 
@@ -776,25 +823,60 @@ public partial class Match3Hud : CanvasLayer
         leftCol.AddChild(_prepActiveCoreBox);
 
         _prepActiveSupportTitle = new Label();
-        _prepActiveSupportTitle.AddThemeFontSizeOverride("font_size", 14);
-        _prepActiveSupportTitle.AddThemeColorOverride("font_color", new Color(0.62f, 0.88f, 1.0f));
+        _prepActiveSupportTitle.AddThemeFontSizeOverride("font_size", 13);
+        _prepActiveSupportTitle.AddThemeColorOverride("font_color", new Color(0.68f, 0.88f, 0.98f));
         leftCol.AddChild(_prepActiveSupportTitle);
 
         _prepActiveSupportBox = new GridContainer { Columns = 2 };
         _prepActiveSupportBox.AddThemeConstantOverride("h_separation", 8);
-        _prepActiveSupportBox.AddThemeConstantOverride("v_separation", 8);
+        _prepActiveSupportBox.AddThemeConstantOverride("v_separation", 7);
         leftCol.AddChild(_prepActiveSupportBox);
 
+        leftCol.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(0, 1),
+            Color = new Color(0.68f, 0.24f, 0.26f, 0.42f)
+        });
+
         _prepBannedTitle = new Label();
-        _prepBannedTitle.AddThemeFontSizeOverride("font_size", 14);
-        _prepBannedTitle.AddThemeColorOverride("font_color", new Color(0.95f, 0.42f, 0.44f));
+        _prepBannedTitle.AddThemeFontSizeOverride("font_size", 13);
+        _prepBannedTitle.AddThemeColorOverride("font_color", new Color(0.92f, 0.42f, 0.44f));
         leftCol.AddChild(_prepBannedTitle);
 
         _prepBannedBox = new GridContainer { Columns = 3 };
         _prepBannedBox.AddThemeConstantOverride("h_separation", 8);
-        _prepBannedBox.AddThemeConstantOverride("v_separation", 8);
+        _prepBannedBox.AddThemeConstantOverride("v_separation", 7);
         leftCol.AddChild(_prepBannedBox);
 
+        // Sculpted Book-Spine Gutter separating Left War-Table Cards from Right Illuminated Folio
+        var spine = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(12, 0),
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            Alignment = BoxContainer.AlignmentMode.Center
+        };
+        spine.AddThemeConstantOverride("separation", 10);
+        columns.AddChild(spine);
+        spine.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(1, 0),
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            Color = new Color(0.72f, 0.54f, 0.26f, 0.46f)
+        });
+        var spineStar = new Label { Text = Match3Loc.FormatForPlatform("✦"), HorizontalAlignment = HorizontalAlignment.Center };
+        spineStar.AddThemeFontSizeOverride("font_size", 12);
+        spineStar.AddThemeColorOverride("font_color", GothicUiTheme.BurnishedGold);
+        spine.AddChild(spineStar);
+        spine.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(1, 0),
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            Color = new Color(0.72f, 0.54f, 0.26f, 0.46f)
+        });
+
+        // Right Folio: Structured Illuminated Grimoire Theme Inspector
         var detailPanel = new PanelContainer
         {
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -802,8 +884,8 @@ public partial class Match3Hud : CanvasLayer
             SizeFlagsStretchRatio = 1.0f
         };
         detailPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.036f, 0.025f, 0.048f, 0.96f),
-            GothicUiTheme.AntiqueBronze,
+            new Color(0.032f, 0.020f, 0.042f, 0.96f),
+            new Color(0.58f, 0.44f, 0.24f, 0.72f),
             borderWidth: 1,
             cornerRadius: 6,
             shadowSize: 0));
@@ -811,32 +893,42 @@ public partial class Match3Hud : CanvasLayer
 
         var detailMargin = new MarginContainer();
         detailMargin.AddThemeConstantOverride("margin_left", 14);
-        detailMargin.AddThemeConstantOverride("margin_right", 14);
-        detailMargin.AddThemeConstantOverride("margin_top", 10);
+        detailMargin.AddThemeConstantOverride("margin_right", 12);
+        detailMargin.AddThemeConstantOverride("margin_top", 12);
         detailMargin.AddThemeConstantOverride("margin_bottom", 10);
         detailPanel.AddChild(detailMargin);
 
-        _prepDetailLabel = new RichTextLabel
+        var detailScroll = new ScrollContainer
         {
-            BbcodeEnabled = true,
-            FitContent = false,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill
         };
-        _prepDetailLabel.AddThemeFontSizeOverride("normal_font_size", 13);
-        _prepDetailLabel.AddThemeColorOverride("default_color", GothicUiTheme.ParchmentIvory);
-        detailMargin.AddChild(_prepDetailLabel);
+        detailMargin.AddChild(detailScroll);
+
+        _prepInspectorBox = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        _prepInspectorBox.AddThemeConstantOverride("separation", 8);
+        detailScroll.AddChild(_prepInspectorBox);
+
+        rootBox.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(0, 1),
+            Color = new Color(0.76f, 0.58f, 0.28f, 0.38f)
+        });
 
         var footer = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        footer.AddThemeConstantOverride("separation", 20);
+        footer.AddThemeConstantOverride("separation", 24);
         rootBox.AddChild(footer);
 
-        _prepRerollBtn = new Button { CustomMinimumSize = new Vector2(260, 42) };
+        _prepRerollBtn = new Button { CustomMinimumSize = new Vector2(248, 40) };
         GothicUiTheme.ApplyGhostSecondaryButton(_prepRerollBtn, GothicUiTheme.BurnishedGold);
         _prepRerollBtn.Pressed += OnPrepRerollPressed;
         footer.AddChild(_prepRerollBtn);
 
-        _prepBeginBtn = new Button { CustomMinimumSize = new Vector2(260, 42) };
+        _prepBeginBtn = new Button { CustomMinimumSize = new Vector2(268, 42) };
         GothicUiTheme.ApplyCrimsonPrimaryButton(_prepBeginBtn);
         _prepBeginBtn.Pressed += OnPrepBeginPressed;
         footer.AddChild(_prepBeginBtn);
@@ -871,115 +963,329 @@ public partial class Match3Hud : CanvasLayer
         foreach (var c in _prepActiveCoreBox.GetChildren()) c.QueueFree();
         foreach (var c in _prepActiveSupportBox.GetChildren()) c.QueueFree();
         foreach (var c in _prepBannedBox.GetChildren()) c.QueueFree();
+        foreach (var c in _prepInspectorBox.GetChildren()) c.QueueFree();
 
         foreach (var theme in TalentCatalog.AllThemes)
         {
             var isBanned = bans.IsThemeBanned(theme.Id);
             var isHome = string.Equals(theme.Id, homeThemeId, StringComparison.Ordinal);
             var isSelected = string.Equals(theme.Id, _selectedPrepThemeId, StringComparison.Ordinal);
-            var name = isEn ? theme.NameEn : theme.NameZh;
-            var summary = isEn ? theme.SummaryEn : theme.SummaryZh;
-            var tag = isBanned
-                ? Match3Loc.Tr(_lang, "prep.ban_tag")
-                : (isHome ? Match3Loc.Tr(_lang, "prep.home_tag") : string.Empty);
-
-            var btn = new Button
-            {
-                Text = string.IsNullOrEmpty(tag) ? $"{name}\n{summary}" : $"{name}  {tag}\n{summary}",
-                Alignment = HorizontalAlignment.Left,
-                CustomMinimumSize = isBanned ? new Vector2(180, 50) : (theme.Category == ThemeCategory.Core ? new Vector2(205, 56) : new Vector2(260, 50)),
-                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-                ClipText = true
-            };
-            var borderColor = isSelected
-                ? GothicUiTheme.BrightGold
-                : (isBanned ? new Color(0.76f, 0.18f, 0.22f, 0.92f) : Color.FromHtml(theme.AccentHex));
-            GothicUiTheme.ApplyGhostSecondaryButton(btn, borderColor);
+            var card = BuildPrepThemeMedallionCard(theme, isEn, isBanned, isHome, isSelected);
             if (isBanned)
-            {
-                var banStyle = GothicUiTheme.CreatePanelBox(
-                    new Color(0.14f, 0.032f, 0.048f, 0.92f),
-                    isSelected ? GothicUiTheme.BrightGold : new Color(0.76f, 0.18f, 0.22f, 0.92f),
-                    borderWidth: isSelected ? 2 : 1,
-                    cornerRadius: 4,
-                    shadowSize: 4);
-                banStyle.ContentMarginLeft = 10;
-                banStyle.ContentMarginRight = 10;
-                banStyle.ContentMarginTop = 5;
-                banStyle.ContentMarginBottom = 5;
-                btn.AddThemeStyleboxOverride("normal", banStyle);
-                btn.AddThemeColorOverride("font_color", new Color(0.86f, 0.60f, 0.62f));
-            }
-            else if (isSelected)
-            {
-                var selStyle = GothicUiTheme.CreatePanelBox(
-                    new Color(0.14f, 0.095f, 0.16f, 0.96f),
-                    GothicUiTheme.BrightGold,
-                    borderWidth: 2,
-                    cornerRadius: 4,
-                    shadowSize: 6);
-                selStyle.ContentMarginLeft = 10;
-                selStyle.ContentMarginRight = 10;
-                selStyle.ContentMarginTop = 5;
-                selStyle.ContentMarginBottom = 5;
-                btn.AddThemeStyleboxOverride("normal", selStyle);
-                btn.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
-            }
-            btn.AddThemeFontSizeOverride("font_size", 12);
-            var capturedId = theme.Id;
-            btn.Pressed += () =>
-            {
-                _selectedPrepThemeId = capturedId;
-                _renderedPrepKey = string.Empty;
-                Match3AudioManager.Play(Match3Sfx.UiClick, 1.06f);
-            };
-
-            if (isBanned)
-                _prepBannedBox.AddChild(btn);
+                _prepBannedBox.AddChild(card);
             else if (theme.Category == ThemeCategory.Core)
-                _prepActiveCoreBox.AddChild(btn);
+                _prepActiveCoreBox.AddChild(card);
             else
-                _prepActiveSupportBox.AddChild(btn);
+                _prepActiveSupportBox.AddChild(card);
         }
 
-        // Render preview of selected theme's tiered lines & standalone perks
-        var selected = TalentCatalog.FindTheme(_selectedPrepThemeId) ?? TalentCatalog.AllThemes[0];
-        var sb = new System.Text.StringBuilder();
-        var selName = isEn ? selected.NameEn : selected.NameZh;
-        var selSum = isEn ? selected.SummaryEn : selected.SummaryZh;
-        var selBanned = bans.IsThemeBanned(selected.Id);
-        sb.Append("[color=").Append(selected.AccentHex).Append("][b]").Append(selName).Append("[/b][/color]");
-        if (selBanned)
-            sb.Append("  [color=#ff5c66][b]").Append(Match3Loc.Tr(_lang, "prep.ban_tag")).Append("[/b][/color]");
-        sb.Append('\n').Append("[color=#cbbba4]").Append(selSum).Append("[/color]\n\n");
+        BuildPrepThemeInspector(bans, homeThemeId, isEn);
+    }
 
+    private Button BuildPrepThemeMedallionCard(
+        TalentThemeDefinition theme,
+        bool isEn,
+        bool isBanned,
+        bool isHome,
+        bool isSelected)
+    {
+        var accent = Color.FromHtml(theme.AccentHex);
+        var bgCol = isSelected
+            ? (isBanned ? new Color(0.24f, 0.058f, 0.082f, 0.98f) : new Color(0.145f, 0.088f, 0.165f, 0.98f))
+            : (isBanned ? new Color(0.105f, 0.028f, 0.044f, 0.92f) : new Color(0.068f, 0.046f, 0.088f, 0.94f));
+        var borderCol = isSelected
+            ? GothicUiTheme.BrightGold
+            : (isBanned ? new Color(0.62f, 0.18f, 0.22f, 0.80f) : accent.Darkened(0.18f));
+
+        var normStyle = GothicUiTheme.CreatePanelBox(bgCol, borderCol, borderWidth: isSelected ? 2 : 1, cornerRadius: 5, shadowSize: isSelected ? 8 : 3);
+        normStyle.BorderWidthLeft = isSelected ? 3 : 3;
+        normStyle.BorderColor = isSelected ? GothicUiTheme.BrightGold : (isBanned ? new Color(0.72f, 0.18f, 0.22f, 0.88f) : accent);
+        var hovStyle = (StyleBoxFlat)normStyle.Duplicate();
+        hovStyle.BgColor = bgCol.Lightened(0.08f);
+        hovStyle.BorderColor = GothicUiTheme.BrightGold;
+
+        var cardHeight = isBanned ? 50 : (theme.Category == ThemeCategory.Core ? 66 : 54);
+        var btn = new Button
+        {
+            Text = string.Empty,
+            CustomMinimumSize = new Vector2(0, cardHeight),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        btn.AddThemeStyleboxOverride("normal", normStyle);
+        btn.AddThemeStyleboxOverride("hover", hovStyle);
+        btn.AddThemeStyleboxOverride("pressed", normStyle);
+        btn.AddThemeStyleboxOverride("focus", hovStyle);
+
+        var capturedId = theme.Id;
+        btn.Pressed += () =>
+        {
+            _selectedPrepThemeId = capturedId;
+            _renderedPrepKey = string.Empty;
+            Match3AudioManager.Play(Match3Sfx.UiClick, 1.06f);
+        };
+
+        var pad = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        pad.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        pad.AddThemeConstantOverride("margin_left", 9);
+        pad.AddThemeConstantOverride("margin_right", 9);
+        pad.AddThemeConstantOverride("margin_top", 5);
+        pad.AddThemeConstantOverride("margin_bottom", 5);
+        btn.AddChild(pad);
+
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 9);
+        pad.AddChild(row);
+
+        var iconPx = isBanned ? 28 : (theme.Category == ThemeCategory.Core ? 42 : 34);
+        var iconTex = GothicCharacterFactory.LoadSpriteTexture(theme.IconKey);
+        if (iconTex is not null)
+        {
+            var iconRect = new TextureRect
+            {
+                Texture = iconTex,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                CustomMinimumSize = new Vector2(iconPx, iconPx),
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                Modulate = isBanned ? new Color(0.56f, 0.40f, 0.44f, 0.72f) : Colors.White,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            row.AddChild(iconRect);
+        }
+
+        var textCol = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        textCol.AddThemeConstantOverride("separation", 1);
+        row.AddChild(textCol);
+
+        var topLine = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        topLine.AddThemeConstantOverride("separation", 5);
+        textCol.AddChild(topLine);
+
+        var nameLbl = new Label
+        {
+            Text = isEn ? theme.NameEn : theme.NameZh,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            ClipText = true,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        nameLbl.AddThemeFontSizeOverride("font_size", isBanned ? 12 : 13);
+        nameLbl.AddThemeColorOverride("font_color", isSelected
+            ? GothicUiTheme.BrightGold
+            : (isBanned ? new Color(0.76f, 0.52f, 0.56f) : GothicUiTheme.ParchmentIvory));
+        topLine.AddChild(nameLbl);
+
+        if (isHome && !isBanned)
+        {
+            var homeBadge = new Label
+            {
+                Text = isEn ? "★ HOME" : "★ 本命",
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            homeBadge.AddThemeFontSizeOverride("font_size", 11);
+            homeBadge.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
+            topLine.AddChild(homeBadge);
+        }
+        else if (isBanned)
+        {
+            var sealBadge = new Label
+            {
+                Text = isEn ? "✕ SEALED" : "✕ 封印",
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            sealBadge.AddThemeFontSizeOverride("font_size", 11);
+            sealBadge.AddThemeColorOverride("font_color", new Color(0.95f, 0.34f, 0.38f));
+            topLine.AddChild(sealBadge);
+        }
+
+        if (!isBanned)
+        {
+            var sumLbl = new Label
+            {
+                Text = isEn ? theme.SummaryEn : theme.SummaryZh,
+                ClipText = true,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            sumLbl.AddThemeFontSizeOverride("font_size", 11);
+            sumLbl.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
+            textCol.AddChild(sumLbl);
+        }
+
+        return btn;
+    }
+
+    private void BuildPrepThemeInspector(ThemeBanState bans, string homeThemeId, bool isEn)
+    {
+        var selected = TalentCatalog.FindTheme(_selectedPrepThemeId) ?? TalentCatalog.AllThemes[0];
+        var accent = Color.FromHtml(selected.AccentHex);
+        var isBanned = bans.IsThemeBanned(selected.Id);
+        var isHome = string.Equals(selected.Id, homeThemeId, StringComparison.Ordinal);
+
+        // 1. Illuminated Theme Header with 52×52 Relic Medallion
+        var hdrRow = new HBoxContainer();
+        hdrRow.AddThemeConstantOverride("separation", 12);
+        _prepInspectorBox.AddChild(hdrRow);
+
+        var iconTex = GothicCharacterFactory.LoadSpriteTexture(selected.IconKey);
+        if (iconTex is not null)
+        {
+            hdrRow.AddChild(new TextureRect
+            {
+                Texture = iconTex,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                CustomMinimumSize = new Vector2(52, 52),
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                Modulate = isBanned ? new Color(0.62f, 0.44f, 0.48f, 0.85f) : Colors.White
+            });
+        }
+
+        var hdrText = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        hdrText.AddThemeConstantOverride("separation", 2);
+        hdrRow.AddChild(hdrText);
+
+        var titleRow = new HBoxContainer();
+        titleRow.AddThemeConstantOverride("separation", 8);
+        hdrText.AddChild(titleRow);
+
+        var selTitle = new Label { Text = isEn ? selected.NameEn : selected.NameZh };
+        GothicUiTheme.StyleGildedTitle(selTitle, 19, isBanned ? new Color(0.92f, 0.48f, 0.50f) : accent);
+        titleRow.AddChild(selTitle);
+
+        var statusLbl = new Label
+        {
+            Text = isBanned
+                ? (isEn ? "✕ WAX-SEALED" : "✕ 本局血蜡封印")
+                : (isHome ? (isEn ? "★ CLASS HOME" : "★ 职业本命") : (isEn ? "✓ ACTIVE" : "✓ 本局激活")),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
+        };
+        statusLbl.AddThemeFontSizeOverride("font_size", 11);
+        statusLbl.AddThemeColorOverride("font_color", isBanned
+            ? new Color(0.98f, 0.36f, 0.40f)
+            : (isHome ? GothicUiTheme.BrightGold : new Color(0.48f, 0.90f, 0.64f)));
+        titleRow.AddChild(statusLbl);
+
+        var selSub = new Label { Text = isEn ? selected.SummaryEn : selected.SummaryZh, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        selSub.AddThemeFontSizeOverride("font_size", 12);
+        selSub.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
+        hdrText.AddChild(selSub);
+
+        _prepInspectorBox.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(0, 1),
+            Color = new Color(accent.R, accent.G, accent.B, 0.35f)
+        });
+
+        // 2. Structured Tiered Progression Line Sub-Cards (Lv.1 -> Lv.5 / Lv.3)
         var themeNodes = TalentCatalog.GetNodesInTheme(selected.Id);
         var lineGroups = themeNodes.Where(static n => !n.IsStandalone).GroupBy(static n => n.LineId!);
         foreach (var grp in lineGroups)
         {
             var ordered = grp.OrderBy(static n => n.Tier).ToList();
-            sb.Append("[color=#f4ca6e][b]").Append(isEn ? ordered[0].NameEn : ordered[0].NameZh).Append(" (1→").Append(ordered.Count).Append(")[/b][/color]\n");
+            var lineCard = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            lineCard.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+                new Color(0.056f, 0.036f, 0.072f, 0.92f),
+                new Color(0.62f, 0.48f, 0.26f, 0.45f),
+                borderWidth: 1,
+                cornerRadius: 4,
+                shadowSize: 0));
+            _prepInspectorBox.AddChild(lineCard);
+
+            var lm = new MarginContainer();
+            lm.AddThemeConstantOverride("margin_left", 10);
+            lm.AddThemeConstantOverride("margin_right", 10);
+            lm.AddThemeConstantOverride("margin_top", 6);
+            lm.AddThemeConstantOverride("margin_bottom", 7);
+            lineCard.AddChild(lm);
+
+            var lbox = new VBoxContainer();
+            lbox.AddThemeConstantOverride("separation", 3);
+            lm.AddChild(lbox);
+
+            var lineHdr = new Label
+            {
+                Text = isEn
+                    ? $"{ordered[0].NameEn}  ·  Lv.1 → Lv.{ordered.Count}"
+                    : $"{ordered[0].NameZh}  ·  1 → {ordered.Count} 阶递进"
+            };
+            lineHdr.AddThemeFontSizeOverride("font_size", 12);
+            lineHdr.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
+            lbox.AddChild(lineHdr);
+
             foreach (var n in ordered)
             {
-                var col = n.Rarity == AugmentRarity.Prismatic ? "#e892ff" : (n.Rarity == AugmentRarity.Gold ? "#f4ca6e" : "#dcd8e6");
-                sb.Append("  [color=").Append(col).Append("]Lv.").Append(n.Tier).Append(' ').Append(isEn ? n.NameEn : n.NameZh)
-                    .Append("[/color]: ").Append(isEn ? n.DescEn : n.DescZh).Append('\n');
+                var stepRow = new HBoxContainer();
+                stepRow.AddThemeConstantOverride("separation", 6);
+                lbox.AddChild(stepRow);
+
+                var tierCol = n.Rarity == AugmentRarity.Prismatic
+                    ? new Color(0.92f, 0.58f, 1.0f)
+                    : (n.Rarity == AugmentRarity.Gold ? GothicUiTheme.BrightGold : new Color(0.82f, 0.84f, 0.92f));
+                var badge = new Label { Text = $"Lv.{n.Tier}", CustomMinimumSize = new Vector2(30, 0) };
+                badge.AddThemeFontSizeOverride("font_size", 11);
+                badge.AddThemeColorOverride("font_color", tierCol);
+                stepRow.AddChild(badge);
+
+                var desc = new Label
+                {
+                    Text = isEn ? $"{n.NameEn} — {n.DescEn}" : $"{n.NameZh}：{n.DescZh}",
+                    SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                    AutowrapMode = TextServer.AutowrapMode.WordSmart
+                };
+                desc.AddThemeFontSizeOverride("font_size", 11);
+                desc.AddThemeColorOverride("font_color", n.Tier == ordered.Count ? tierCol : GothicUiTheme.ParchmentIvory);
+                stepRow.AddChild(desc);
             }
-            sb.Append('\n');
         }
 
+        // 3. Standalone Perks Card
         var perks = themeNodes.Where(static n => n.IsStandalone).ToList();
         if (perks.Count > 0)
         {
-            sb.Append("[color=#7cd6ff][b]").Append(isEn ? "Standalone Perks" : "主题零散专长").Append("[/b][/color]\n");
+            var perkCard = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            perkCard.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+                new Color(0.048f, 0.034f, 0.066f, 0.90f),
+                new Color(0.42f, 0.62f, 0.78f, 0.40f),
+                borderWidth: 1,
+                cornerRadius: 4,
+                shadowSize: 0));
+            _prepInspectorBox.AddChild(perkCard);
+
+            var pm = new MarginContainer();
+            pm.AddThemeConstantOverride("margin_left", 10);
+            pm.AddThemeConstantOverride("margin_right", 10);
+            pm.AddThemeConstantOverride("margin_top", 6);
+            pm.AddThemeConstantOverride("margin_bottom", 7);
+            perkCard.AddChild(pm);
+
+            var pbox = new VBoxContainer();
+            pbox.AddThemeConstantOverride("separation", 3);
+            pm.AddChild(pbox);
+
+            var pHdr = new Label { Text = isEn ? "◆ Theme Standalone Perks" : "◆ 主题零散专长" };
+            pHdr.AddThemeFontSizeOverride("font_size", 12);
+            pHdr.AddThemeColorOverride("font_color", new Color(0.62f, 0.88f, 1.0f));
+            pbox.AddChild(pHdr);
+
             foreach (var p in perks)
             {
-                sb.Append("  • [color=#f0e6d2]").Append(isEn ? p.NameEn : p.NameZh).Append("[/color]: ")
-                    .Append(isEn ? p.DescEn : p.DescZh).Append('\n');
+                var pCol = p.Rarity == AugmentRarity.Prismatic
+                    ? new Color(0.92f, 0.58f, 1.0f)
+                    : (p.Rarity == AugmentRarity.Gold ? GothicUiTheme.BrightGold : GothicUiTheme.ParchmentIvory);
+                var pl = new Label
+                {
+                    Text = isEn ? $"• {p.NameEn}: {p.DescEn}" : $"• {p.NameZh}：{p.DescZh}",
+                    AutowrapMode = TextServer.AutowrapMode.WordSmart
+                };
+                pl.AddThemeFontSizeOverride("font_size", 11);
+                pl.AddThemeColorOverride("font_color", pCol);
+                pbox.AddChild(pl);
             }
         }
-
-        _prepDetailLabel.Text = Match3Loc.FormatForPlatform(sb.ToString());
     }
 
     private void OnPrepRerollPressed()
