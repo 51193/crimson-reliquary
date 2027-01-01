@@ -346,9 +346,9 @@ public partial class DebugShowcaseController : CanvasLayer
             m.AddChild(vb);
 
             var price = TalentCatalog.ComputeTalentPageCost(node, 1f);
-            var t = new Label { Text = $"{node.NameEn} [{node.TierBadgeEn}] / {node.NameZh}  ({price}g)", ClipText = true };
+            var t = new Label { Text = $"{node.NameEn} [{node.TierBadgeEn}] / {node.NameZh} ({price}g)", AutowrapMode = TextServer.AutowrapMode.WordSmart };
             t.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
-            t.AddThemeFontSizeOverride("font_size", 14);
+            t.AddThemeFontSizeOverride("font_size", 13);
             vb.AddChild(t);
 
             var dEn = new Label { Text = $"EN ({node.DescEn.Length}): {node.DescEn}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -480,8 +480,9 @@ public partial class DebugShowcaseController : CanvasLayer
             });
         }
 
-        var actRow = new HBoxContainer();
-        actRow.AddThemeConstantOverride("separation", 8);
+        var actRow = new GridContainer { Columns = 4 };
+        actRow.AddThemeConstantOverride("h_separation", 8);
+        actRow.AddThemeConstantOverride("v_separation", 8);
         box.AddChild(actRow);
 
         AddDebugAction(actRow, "Start Run & Close Debug", () =>
@@ -516,6 +517,8 @@ public partial class DebugShowcaseController : CanvasLayer
                 battle.SetData(Match3Keys.BattleStarted, true);
                 battle.SetData(Match3Keys.BattleGold, 150);
                 battle.SetData(Match3Keys.BattleShopOpen, true);
+                battle.SetData(Match3Keys.BattleShopFreeRerolls, 1);
+                battle.InvokeStrategy(Match3Keys.ShopRerollActive);
                 SetOpen(false);
             }
         });

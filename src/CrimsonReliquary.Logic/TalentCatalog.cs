@@ -119,7 +119,7 @@ public static class TalentCatalog
         new("silver_order", ThemeCategory.Core,
             "Silver Order", "银弩圣团",
             "Silver Crossbow & Cathedral Mercenaries", "猎魔银弩与圣堂佣兵团",
-            "#78b8e8", "ui_shop_crossbow.png"),
+            "#78b8e8", "ui_shop_weapon.png"),
 
         new("consecrated_pyre", ThemeCategory.Core,
             "Consecrated Pyre", "祝圣烈焰",
@@ -139,7 +139,7 @@ public static class TalentCatalog
         new("cathedral_bastion", ThemeCategory.Core,
             "Cathedral Bastion", "圣殿壁垒",
             "Sanctum Hammer, Knockback & Aegis", "圣殿战锤、击退与神盾壁垒",
-            "#c8a06e", "ui_shop_hammer.png"),
+            "#c8a06e", "ui_shop_anvil.png"),
 
         new("arcane_horology", ThemeCategory.Core,
             "Arcane Horology", "秘法星仪",
@@ -155,7 +155,7 @@ public static class TalentCatalog
         new("tome_of_fate", ThemeCategory.Support,
             "Tome of Fate", "命运典籍",
             "Draft Rerolls, 4-Choice & XP Wisdom", "天赋刷新、四选一与经验学识",
-            "#9890e8", "ui_shop_scroll.png"),
+            "#9890e8", "ui_shop_relic.png"),
 
         new("hextech_haste", ThemeCategory.Support,
             "Arcane Haste", "秘法迅捷",
@@ -165,7 +165,7 @@ public static class TalentCatalog
         new("relic_smithing", ThemeCategory.Support,
             "Relic Smithing", "圣物锻造",
             "Tempered Weapons, Crit & Runic Power", "圣银锻造、暴击与符文增幅",
-            "#e88858", "ui_shop_anvil.png")
+            "#e88858", "ui_shop_quiver.png")
     ];
 
     private static readonly TalentNodeDefinition[] _nodes =

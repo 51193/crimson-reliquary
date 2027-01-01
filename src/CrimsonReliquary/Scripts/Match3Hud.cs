@@ -988,19 +988,21 @@ public partial class Match3Hud : CanvasLayer
         var headerCenter = new CenterContainer();
         wrapper.AddChild(headerCenter);
 
-        // Ornate Gothic wrought-brass & obsidian-damask cathedral escutcheon framing the Draft Header with clean bottom clearance above gold border!
-        var headerBanner = new PanelContainer { CustomMinimumSize = new Vector2(584, 98) };
-        headerBanner.AddThemeStyleboxOverride("panel", GothicUiTheme.CreateOrnateTarotCardStyle(
-            "ui_menu_header_banner.png",
-            new Color(0.032f, 0.022f, 0.044f, 0.92f),
-            GothicUiTheme.BurnishedGold));
+        // Ornate Gothic wrought-brass & obsidian-damask cathedral escutcheon framing the Draft Header cleanly on Desktop & WebGL2!
+        var headerBanner = new PanelContainer { CustomMinimumSize = new Vector2(660, 108) };
+        headerBanner.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.058f, 0.034f, 0.072f, 0.96f),
+            GothicUiTheme.BurnishedGold,
+            borderWidth: 2,
+            cornerRadius: 6,
+            shadowSize: 16));
         headerCenter.AddChild(headerBanner);
 
         var headerMargin = new MarginContainer();
-        headerMargin.AddThemeConstantOverride("margin_left", 42);
-        headerMargin.AddThemeConstantOverride("margin_right", 42);
-        headerMargin.AddThemeConstantOverride("margin_top", 10);
-        headerMargin.AddThemeConstantOverride("margin_bottom", 20);
+        headerMargin.AddThemeConstantOverride("margin_left", 32);
+        headerMargin.AddThemeConstantOverride("margin_right", 32);
+        headerMargin.AddThemeConstantOverride("margin_top", 12);
+        headerMargin.AddThemeConstantOverride("margin_bottom", 12);
         headerBanner.AddChild(headerMargin);
 
         var headerBlock = new VBoxContainer();
