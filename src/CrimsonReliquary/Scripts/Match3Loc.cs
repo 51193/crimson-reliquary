@@ -15,11 +15,8 @@ public static class Match3Loc
     public const string LangZh = "zh";
     public const string LangEn = "en";
 
-    /// <summary>
-    ///     Default UI language: English on WebAssembly (no host CJK system fonts),
-    ///     Simplified Chinese on desktop builds.
-    /// </summary>
-    public static string DefaultLanguage => OS.HasFeature("web") ? LangEn : LangZh;
+    /// <summary>Default UI language shared identically across Desktop and WebAssembly (both ship bundled CJK+Latin fonts).</summary>
+    public const string DefaultLanguage = LangZh;
 
     private static readonly Dictionary<string, (string Zh, string En)> _ui = new(StringComparer.Ordinal)
     {
@@ -53,7 +50,7 @@ public static class Match3Loc
         ["menu.whisper.continue_empty"] = ("【继续】当前暂无可用存档，请先开始一局新游戏", "[CONTINUE] No saved run yet — start a new run first"),
         ["menu.whisper.load"] = ("【读档】展开 3 个存档槽位（左键读取 · 右键删除）", "[LOAD] Open the 3 save slots (Left-Click Load · Right-Click Delete)"),
         ["menu.whisper.asc"] = ("【切换难度 A{0} · {1}】{2}（左键/滚轮 +1 · 右键 -1）", "[DIFFICULTY A{0} · {1}] {2} (L-Click/Wheel +1 · R-Click -1)"),
-        ["menu.codex.btn"] = ("❖ 切换难度 (A{0}/5)", "❖ Difficulty (A{0}/5)"),
+        ["menu.codex.btn"] = ("切换难度 (A{0}/5)", "Difficulty (A{0}/5)"),
         ["menu.codex.title"] = ("血月进阶难度 (A0–A5)", "BLOOD MOON ASCENSION (A0–A5)"),
         ["menu.codex.sub"] = ("通关当前进阶后解锁下一档难度 · 每档效果逐级叠加", "Clear the current tier to unlock the next · All unlocked modifiers stack"),
         ["menu.codex.cleared"] = ("✦ 已通关", "✦ CLEARED"),
@@ -101,7 +98,7 @@ public static class Match3Loc
         ["hud.next"] = ("下次三选一", "Next"),
         ["hud.new_run"] = ("新局", "New Run"),
         ["hud.auto_save"] = ("快速存档", "Auto Save"),
-        ["hud.pause"] = ("⏸ 暂停", "⏸ Pause"),
+        ["hud.pause"] = ("|| 暂停", "|| Pause"),
         ["hud.resume"] = ("▶ 继续", "▶ Resume"),
         ["hud.menu"] = ("主菜单", "Menu"),
         ["pause.title"] = ("战局已暂停", "HUNT PAUSED"),
@@ -112,7 +109,7 @@ public static class Match3Loc
         ["hud.load"] = ("读档", "Load"),
         ["hud.del"] = ("删", "Del"),
         ["hud.empty"] = ("(空)", "(empty)"),
-        ["hud.skills_hint"] = ("❖ 主动圣器槽 · 待天赋解锁", "❖ Active Relic Slot · Unlock via Talents"),
+        ["hud.skills_hint"] = ("✦ 主动圣器槽 · 待天赋解锁", "✦ Active Relic Slot · Unlock via Talents"),
         ["hud.slots"] = ("存档", "Saves"),
         ["hud.sfx_on"] = ("♪ 音效", "♪ SFX"),
         ["hud.sfx_off"] = ("✕ 静音", "✕ Mute"),
@@ -120,8 +117,8 @@ public static class Match3Loc
         ["hud.windowed"] = ("窗口", "Win"),
         ["pause.bgm_on"] = ("♪ 音乐：开", "♪ Music: On"),
         ["pause.bgm_off"] = ("✕ 音乐：关", "✕ Music: Off"),
-        ["hud.autocast_on"] = ("⚡自动\n已开启", "⚡AUTO\nON"),
-        ["hud.autocast_off"] = ("✋手动\n右键放", "✋MANUAL\nR-CLICK"),
+        ["hud.autocast_on"] = ("自动\n已开启", "AUTO\nON"),
+        ["hud.autocast_off"] = ("手动\n右键放", "MANUAL\nR-CLICK"),
         ["hud.ready"] = ("就绪", "READY"),
         ["hud.aiming"] = ("瞄准中...", "AIMING..."),
         ["hud.aim_banner"] = ("正在瞄准 [{0}]：点击棋盘任意宝石释放（右键 / Esc 取消）", "AIMING [{0}]: Click any gem on the board (Right-Click / Esc to cancel)"),
@@ -143,7 +140,7 @@ public static class Match3Loc
         ["shop.reroll"] = ("↻ 刷新货架 ({0}g)", "↻ Reroll Shop ({0}g)"),
         ["shop.reroll_free"] = ("↻ 免费刷新 ({0})", "↻ Free Reroll ({0})"),
         ["shop.next_stage"] = ("出发：下一关 →", "Next Stage →"),
-        ["shop.evolve"] = ("血月锻造（免费）：{0} → ❖ {1}", "Blood-Moon Forge (FREE): {0} → ❖ {1}"),
+        ["shop.evolve"] = ("血月锻造（免费）：{0} → ✦ {1}", "Blood-Moon Forge (FREE): {0} → ✦ {1}"),
         ["shop.pair_hint"] = ("★ 进阶强化", "★ TIER UP!"),
         ["shop.sec.weapons"] = ("核心天赋 I", "CORE PAGES I"),
         ["shop.sec.relic"] = ("核心天赋 II", "CORE PAGES II"),
@@ -293,29 +290,7 @@ public static class Match3Loc
     {
         if (!_ui.TryGetValue(key, out var pair))
             return key;
-        var text = string.Equals(lang, LangEn, StringComparison.OrdinalIgnoreCase) ? pair.En : pair.Zh;
-        return FormatForPlatform(text);
-    }
-
-    /// <summary>
-    ///     Replaces only rare ornamental symbols unsupported by DejaVuSans on WebAssembly,
-    ///     while preserving crisp geometric glyphs (◆ ◇ ■ □ ★ → ▸ ▾) natively supported by our bundled font.
-    /// </summary>
-    public static string FormatForPlatform(string text)
-    {
-        if (string.IsNullOrEmpty(text) || !OS.HasFeature("web"))
-            return text;
-
-        return text
-            .Replace("❖ ", string.Empty, StringComparison.Ordinal)
-            .Replace("❖", "✦", StringComparison.Ordinal)
-            .Replace("⚜ ", string.Empty, StringComparison.Ordinal)
-            .Replace("⚜", string.Empty, StringComparison.Ordinal)
-            .Replace("⚡", string.Empty, StringComparison.Ordinal)
-            .Replace("✋", string.Empty, StringComparison.Ordinal)
-            .Replace("⏸ ", "|| ", StringComparison.Ordinal)
-            .Replace("⏸", "||", StringComparison.Ordinal)
-            .Replace("⬢", "◆", StringComparison.Ordinal);
+        return string.Equals(lang, LangEn, StringComparison.OrdinalIgnoreCase) ? pair.En : pair.Zh;
     }
 
     /// <summary>Gets localized rarity label.</summary>

@@ -84,8 +84,24 @@ public partial class DiegeticMainMenuController : Node
     private Node3D? _blackHoleRig;
     private Node3D? _blackHoleOuterRing;
     private Node3D? _blackHoleInnerRing;
+    private OmniLight3D? _portalLight;
+    private readonly List<PortalParticle> _portalParticles = [];
     private MeshInstance3D? _landingShockwave;
     private StandardMaterial3D? _landingShockwaveMat;
+
+    private sealed class PortalParticle
+    {
+        public MeshInstance3D Mesh = null!;
+        public StandardMaterial3D Material = null!;
+        public float BaseAngle;
+        public float BaseRadius;
+        public float HeightOffset;
+        public float AngularSpeed;
+        public float DriftSpeed;
+        public float BurstSpeed;
+        public float BaseScale;
+        public float Phase;
+    }
 
     private string _lang = Match3Loc.DefaultLanguage;
     private int _ascension;
@@ -183,8 +199,8 @@ public partial class DiegeticMainMenuController : Node
         if (!started)
             Match3EffectsController.TargetAscension = _ascension;
 
-        // First-victory Black-Hole Orrery Emergence Cinematic trigger (when returning to the seated Main Menu)
-        if (!started && menuPose > 0.85f && _rig is not null && _orreryIntroTimer < 0f)
+        // First-victory Dimensional Rift Orrery Emergence Cinematic trigger (waits until seated desk pose settles cleanly)
+        if (!started && menuPose > 0.96f && _rig is not null && _orreryIntroTimer < 0f)
         {
             var sysBb = _entry.Context.State.SystemBlackboard;
             var pendingIntro = sysBb.TryGet<bool>(Match3Keys.SystemOrreryIntroPendingKey, out var pi) && pi;
@@ -591,7 +607,7 @@ public partial class DiegeticMainMenuController : Node
         dockRow.AddThemeConstantOverride("separation", 6);
         dockMargin.AddChild(dockRow);
 
-        _ascPrevBtn = new Button { Text = Match3Loc.FormatForPlatform("◀"), CustomMinimumSize = new Vector2(32, 26) };
+        _ascPrevBtn = new Button { Text = "◀", CustomMinimumSize = new Vector2(32, 26) };
         GothicUiTheme.ApplyGhostSecondaryButton(_ascPrevBtn, new Color(0.92f, 0.78f, 0.46f));
         _ascPrevBtn.Pressed += () => StepAscension(-1, wrap: true);
         dockRow.AddChild(_ascPrevBtn);
@@ -611,7 +627,7 @@ public partial class DiegeticMainMenuController : Node
         };
         dockRow.AddChild(_ascCodexBtn);
 
-        _ascNextBtn = new Button { Text = Match3Loc.FormatForPlatform("▶"), CustomMinimumSize = new Vector2(32, 26) };
+        _ascNextBtn = new Button { Text = "▶", CustomMinimumSize = new Vector2(32, 26) };
         GothicUiTheme.ApplyGhostSecondaryButton(_ascNextBtn, new Color(0.92f, 0.78f, 0.46f));
         _ascNextBtn.Pressed += () => StepAscension(1, wrap: true);
         dockRow.AddChild(_ascNextBtn);
@@ -690,7 +706,7 @@ public partial class DiegeticMainMenuController : Node
         titleBand.AddThemeConstantOverride("separation", 14);
         headerBox.AddChild(titleBand);
 
-        var leftFlourish = new Label { Text = Match3Loc.FormatForPlatform("❖ ───") };
+        var leftFlourish = new Label { Text = "✦ ───" };
         leftFlourish.AddThemeFontSizeOverride("font_size", 14);
         leftFlourish.AddThemeColorOverride("font_color", new Color(0.84f, 0.66f, 0.34f, 0.86f));
         titleBand.AddChild(leftFlourish);
@@ -699,7 +715,7 @@ public partial class DiegeticMainMenuController : Node
         GothicUiTheme.StyleGildedTitle(_codexTitleLabel, 25, GothicUiTheme.BrightGold);
         titleBand.AddChild(_codexTitleLabel);
 
-        var rightFlourish = new Label { Text = Match3Loc.FormatForPlatform("─── ❖") };
+        var rightFlourish = new Label { Text = "─── ✦" };
         rightFlourish.AddThemeFontSizeOverride("font_size", 14);
         rightFlourish.AddThemeColorOverride("font_color", new Color(0.84f, 0.66f, 0.34f, 0.86f));
         titleBand.AddChild(rightFlourish);
@@ -788,7 +804,7 @@ public partial class DiegeticMainMenuController : Node
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
             Color = new Color(0.020f, 0.008f, 0.014f, 0.90f)
         });
-        var spineClasp = new Label { Text = Match3Loc.FormatForPlatform("❖"), HorizontalAlignment = HorizontalAlignment.Center };
+        var spineClasp = new Label { Text = "✦", HorizontalAlignment = HorizontalAlignment.Center };
         spineClasp.AddThemeFontSizeOverride("font_size", 14);
         spineClasp.AddThemeColorOverride("font_color", new Color(0.96f, 0.76f, 0.36f, 0.92f));
         spineCenterVBox.AddChild(spineClasp);
@@ -897,14 +913,14 @@ public partial class DiegeticMainMenuController : Node
         _codexSubLabel.Text = Match3Loc.Tr(_lang, "menu.codex.sub");
         var maxUnlocked = Match3Balance.MaxUnlockedAscension(_highestClearedAscension);
         _codexHighestLabel.Text = _highestClearedAscension >= 0
-            ? Match3Loc.FormatForPlatform($"✦ {string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.codex.highest"), _highestClearedAscension)}")
+            ? $"✦ {string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.codex.highest"), _highestClearedAscension)}"
             : Match3Loc.Tr(_lang, "menu.codex.none_cleared");
-        _codexLeftHeader.Text = Match3Loc.FormatForPlatform(isEn ? "✦ TIERS A0 – A2 · RISING ECLIPSE ✦" : "✦ 卷一 · 初蚀试炼 (A0 – A2) ✦");
-        _codexRightHeader.Text = Match3Loc.FormatForPlatform(isEn ? "✦ TIERS A3 – A5 · FINAL BLOOD ECLIPSE ✦" : "✦ 卷二 · 终焉血蚀 (A3 – A5) ✦");
-        _codexPrevBtn.Text = Match3Loc.FormatForPlatform(isEn ? "◀ Lower Tier" : "◀ 降低蚀度");
+        _codexLeftHeader.Text = isEn ? "✦ TIERS A0 – A2 · RISING ECLIPSE ✦" : "✦ 卷一 · 初蚀试炼 (A0 – A2) ✦";
+        _codexRightHeader.Text = isEn ? "✦ TIERS A3 – A5 · FINAL BLOOD ECLIPSE ✦" : "✦ 卷二 · 终焉血蚀 (A3 – A5) ✦";
+        _codexPrevBtn.Text = isEn ? "◀ Lower Tier" : "◀ 降低蚀度";
         _codexPrevBtn.Modulate = _ascension <= 0 ? new Color(0.58f, 0.56f, 0.60f, 0.82f) : Colors.White;
         _codexCloseBtn.Text = Match3Loc.Tr(_lang, "menu.codex.close");
-        _codexNextBtn.Text = Match3Loc.FormatForPlatform(isEn ? "Raise Tier ▶" : "提升蚀度 ▶");
+        _codexNextBtn.Text = isEn ? "Raise Tier ▶" : "提升蚀度 ▶";
         _codexNextBtn.Modulate = _ascension >= maxUnlocked ? new Color(0.58f, 0.56f, 0.60f, 0.82f) : Colors.White;
 
         foreach (var child in _codexLeftCol.GetChildren())
@@ -1469,9 +1485,9 @@ public partial class DiegeticMainMenuController : Node
             }
             else if (isDiff)
             {
-                // Brand-new save: Orrery does NOT exist on the desk until first victory (and stays inside the black hole until t=0.50s!)
+                // Brand-new save: Orrery does NOT exist on the desk until first victory (and stays inside the dimensional rift until t=0.60s!)
                 art.Root.Visible = _highestClearedAscension >= 0 && appearEase > 0.04f &&
-                    (_orreryIntroTimer < 0f || _orreryIntroTimer >= 0.50f);
+                    (_orreryIntroTimer < 0f || _orreryIntroTimer >= 0.60f);
             }
             else if (isStart)
             {
@@ -1480,8 +1496,8 @@ public partial class DiegeticMainMenuController : Node
             }
             else if (isQuit)
             {
-                // Keep candle snuffer physically seated through early cloth-lift (04), tucking away cleanly once camera leans forward (05)!
-                art.Root.Visible = appearEase > 0.04f && menuPose > 0.72f;
+                // Browser tabs cannot invoke GetTree().Quit(), so hide the quit snuffer cleanly on Web; keep physically seated on Desktop.
+                art.Root.Visible = !OS.HasFeature("web") && appearEase > 0.04f && menuPose > 0.72f;
             }
             else
             {
@@ -1719,32 +1735,34 @@ public partial class DiegeticMainMenuController : Node
         CleanupBlackHoleRig();
         _orreryIntroTimer = 0f;
         _orreryIntroLanded = false;
-        Match3AudioManager.Play(Match3Sfx.ColorBombCharge, 0.82f);
+        Match3AudioManager.Play(Match3Sfx.ColorBombCharge, 0.86f);
 
         var diffArt = _rig.Artifacts.Find(static a => string.Equals(a.ActionId, "difficulty", StringComparison.Ordinal));
         var diffBase = diffArt?.BasePos ?? new Vector3(10.05f, -8.74f, -4.96f);
 
         _blackHoleRig = new Node3D
         {
-            Name = "OrreryVoidRift",
-            Position = diffBase + new Vector3(0f, 0f, 2.55f),
-            Scale = Vector3.One * 0.01f
+            Name = "OrreryDimensionalRift",
+            Position = diffBase + new Vector3(0f, 0f, 2.38f),
+            Scale = new Vector3(0.02f, 0.02f, 1f)
         };
         _rig.Root.AddChild(_blackHoleRig);
 
-        // Cinema-grade WebGL2-safe procedural Black-Hole Gravitational Vortex billboard shader
-        // (pitch-black event horizon, razor-sharp ember-gold photon ring, swirling obsidian-crimson spiral wisps, zero neon pink!)
-        var vortexShader = new Shader
+        // Painted Gothic Dimensional Rift / Arcane Portal (portal_rift.png) on a camera-facing billboard with
+        // subtle WebGL2-safe single-exit shader breathing, inner abyss ripple, and golden crack shimmer.
+        var portalTex = GothicCharacterFactory.LoadSpriteTexture("portal_rift.png");
+        var riftShader = new Shader
         {
             Code = """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 
+uniform sampler2D u_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float u_time = 0.0;
-uniform float u_intensity = 1.0;
+uniform float u_alpha = 1.0;
+uniform float u_shimmer = 0.0;
 
 void vertex() {
-    // Spherical billboard facing the study camera cleanly so the vortex never clips into flat plastic geometry
     MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
         INV_VIEW_MATRIX[0],
         INV_VIEW_MATRIX[1],
@@ -1758,83 +1776,99 @@ void vertex() {
 }
 
 void fragment() {
-    vec2 p = UV * 2.0 - 1.0;
-    float r = length(p);
-    float ang = atan(p.y, p.x);
+    vec2 centered = UV - vec2(0.5);
+    float dist = length(centered);
 
-    // Pitch-black obsidian singularity core (r < 0.27)
-    float core_mask = 1.0 - smoothstep(0.24, 0.30, r);
+    // Subtle swirling arcane distortion strictly inside the smoky abyssal core (preserves crisp outer golden runes)
+    float inner_mask = 1.0 - smoothstep(0.14, 0.34, dist);
+    vec2 ripple = vec2(
+        sin(centered.y * 22.0 - u_time * 4.2) * 0.009,
+        cos(centered.x * 20.0 + u_time * 3.6) * 0.009) * inner_mask;
+    vec4 tex = texture(u_tex, clamp(UV + ripple, vec2(0.002), vec2(0.998)));
 
-    // Razor-sharp molten antique-gold gravitational lensing photon ring hugging the event horizon
-    float photon_ring = exp(-pow((r - 0.305) / 0.032, 2.0));
+    // Gentle luminous breathing along the gilded crimson fissure edges (brightens when the Orrery emerges)
+    float lum = max(tex.r, max(tex.g, tex.b));
+    float crack_mask = smoothstep(0.28, 0.72, lum);
+    float pulse = 1.0 + (0.18 + 0.35 * u_shimmer) * crack_mask * (0.75 + 0.25 * sin(u_time * 5.6 - dist * 14.0));
 
-    // Logarithmic spiral accretion filaments swirling inward toward the void
-    float swirl1 = ang * 3.0 + 7.5 * log(max(r, 0.06)) - u_time * 4.4;
-    float swirl2 = ang * 5.0 + 10.5 * log(max(r, 0.06)) - u_time * 6.2;
-    float wisp = 0.55 + 0.45 * sin(swirl1 + 0.6 * cos(swirl2));
-    float fine = 0.50 + 0.50 * cos(swirl2 - u_time * 1.8);
-    float spiral = pow(clamp(wisp * 0.72 + fine * 0.28, 0.0, 1.0), 1.65);
-
-    // Soft feathered outer vortex falloff (zero hard geometric ring edges!)
-    float disk_env = smoothstep(0.25, 0.36, r) * (1.0 - smoothstep(0.42, 0.96, r));
-    float dark_aura = (1.0 - smoothstep(0.28, 0.88, r)) * 0.82;
-
-    // Gothic palette: obsidian void -> deep oxblood crimson -> burnished molten gold
-    vec3 deep_crimson = vec3(0.44, 0.035, 0.065);
-    vec3 ember_red = vec3(0.78, 0.14, 0.08);
-    vec3 molten_gold = vec3(1.0, 0.76, 0.32);
-
-    vec3 disk_col = mix(deep_crimson, ember_red, spiral);
-    disk_col = mix(disk_col, molten_gold, pow(spiral, 3.0) * smoothstep(0.72, 0.32, r) * 0.85);
-    vec3 ring_col = mix(ember_red, molten_gold, 0.72) * photon_ring * 1.65;
-
-    vec3 final_col = disk_col * disk_env * (0.45 + 1.15 * spiral) + ring_col;
-    final_col = mix(final_col, vec3(0.012, 0.004, 0.018), core_mask);
-
-    float alpha = clamp(max(core_mask * 0.98, max(dark_aura * 0.75, disk_env * (0.42 + 0.58 * spiral) + photon_ring * 0.92)), 0.0, 1.0);
-    alpha *= (1.0 - smoothstep(0.86, 0.99, r)) * clamp(u_intensity, 0.0, 1.0);
-
-    ALBEDO = final_col;
-    ALPHA = alpha;
+    ALBEDO = tex.rgb * pulse;
+    ALPHA = clamp(tex.a * u_alpha, 0.0, 1.0);
 }
 """
         };
-        var vortexMat = new ShaderMaterial { Shader = vortexShader };
-        vortexMat.SetShaderParameter("u_time", 0f);
-        vortexMat.SetShaderParameter("u_intensity", 1f);
+        var riftMat = new ShaderMaterial { Shader = riftShader };
+        if (portalTex is not null)
+            riftMat.SetShaderParameter("u_tex", portalTex);
+        riftMat.SetShaderParameter("u_time", 0f);
+        riftMat.SetShaderParameter("u_alpha", 0f);
+        riftMat.SetShaderParameter("u_shimmer", 0f);
 
         _blackHoleOuterRing = new MeshInstance3D
         {
-            Name = "VoidVortexDisc",
-            Mesh = new QuadMesh { Size = new Vector2(4.4f, 4.4f) },
-            MaterialOverride = vortexMat
+            Name = "GothicPortalRiftQuad",
+            Mesh = new QuadMesh { Size = new Vector2(4.65f, 4.65f) },
+            MaterialOverride = riftMat
         };
         _blackHoleRig.AddChild(_blackHoleOuterRing);
 
-        // Delicate orbiting molten-gold ember sparks spiralling into the event horizon
-        _blackHoleInnerRing = new Node3D { Name = "OrbitingEmbers" };
-        _blackHoleRig.AddChild(_blackHoleInnerRing);
-        var sparkMat = new StandardMaterial3D
+        // Warm amber-crimson portal glow illuminating the slate desk & carved reliquary front below the rift
+        _portalLight = new OmniLight3D
         {
-            AlbedoColor = new Color(1.0f, 0.82f, 0.42f, 0.90f),
-            EmissionEnabled = true,
-            Emission = new Color(0.95f, 0.62f, 0.22f),
-            EmissionEnergyMultiplier = 2.4f,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+            Name = "DimensionalRiftLight",
+            Position = diffBase + new Vector3(0f, -0.35f, 2.25f),
+            LightColor = new Color(1.0f, 0.62f, 0.28f),
+            LightEnergy = 0f,
+            OmniRange = 6.2f,
+            OmniAttenuation = 1.6f,
+            ShadowEnabled = false
         };
-        var sparkMesh = new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 8, Rings = 6 };
-        for (var i = 0; i < 14; i++)
+        _rig.Root.AddChild(_portalLight);
+
+        // 26 delicate floating arcane embers & golden dust motes swirling around the dimensional tear
+        _blackHoleInnerRing = new Node3D
         {
-            var ang = i * MathF.Tau / 14f;
-            var r = 0.72f + (i % 4) * 0.26f;
-            var spark = new MeshInstance3D
+            Name = "DimensionalRiftParticles",
+            Position = diffBase + new Vector3(0f, 0f, 2.38f)
+        };
+        _rig.Root.AddChild(_blackHoleInnerRing);
+
+        var emberMesh = new SphereMesh { Radius = 0.042f, Height = 0.084f, RadialSegments = 8, Rings = 6 };
+        var rng = new Random(7331);
+        for (var i = 0; i < 26; i++)
+        {
+            var isCrimson = i % 3 == 0;
+            var baseCol = isCrimson
+                ? new Color(0.95f, 0.28f, 0.16f, 0f)
+                : new Color(1.0f, 0.80f, 0.36f, 0f);
+            var pMat = new StandardMaterial3D
             {
-                Mesh = sparkMesh,
-                MaterialOverride = sparkMat,
-                Position = new Vector3(MathF.Cos(ang) * r, MathF.Sin(ang) * r * 0.52f, MathF.Sin(ang * 2f) * 0.28f)
+                AlbedoColor = baseCol,
+                EmissionEnabled = true,
+                Emission = isCrimson ? new Color(0.96f, 0.24f, 0.12f) : new Color(1.0f, 0.76f, 0.30f),
+                EmissionEnergyMultiplier = isCrimson ? 2.6f : 3.0f,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
             };
-            _blackHoleInnerRing.AddChild(spark);
+            var pMesh = new MeshInstance3D
+            {
+                Mesh = emberMesh,
+                MaterialOverride = pMat,
+                Visible = false
+            };
+            _blackHoleInnerRing.AddChild(pMesh);
+            _portalParticles.Add(new PortalParticle
+            {
+                Mesh = pMesh,
+                Material = pMat,
+                BaseAngle = (float)(rng.NextDouble() * MathF.Tau),
+                BaseRadius = 0.42f + (float)rng.NextDouble() * 1.35f,
+                HeightOffset = ((float)rng.NextDouble() - 0.5f) * 2.15f,
+                AngularSpeed = (rng.Next(2) == 0 ? 1f : -1f) * (1.25f + (float)rng.NextDouble() * 1.65f),
+                DriftSpeed = 0.45f + (float)rng.NextDouble() * 0.85f,
+                BurstSpeed = 0.75f + (float)rng.NextDouble() * 1.35f,
+                BaseScale = 0.55f + (float)rng.NextDouble() * 0.95f,
+                Phase = (float)(rng.NextDouble() * MathF.Tau)
+            });
         }
 
         // Desk-surface burnished-gold shockwave ring expanding when the Orrery lands
@@ -1863,31 +1897,31 @@ void fragment() {
     private void ApplyOrreryIntroMotion(GothicStudySceneBuilder.DeskMenuArtifact art)
     {
         var t = _orreryIntroTimer;
-        if (t < 0.50f)
+        if (t < 0.60f)
         {
             art.Root.Visible = false;
             return;
         }
 
-        if (t < 1.25f)
+        if (t < 1.35f)
         {
-            // Eject upward out of the black hole then drop cleanly down onto the desk surface
-            var u = (t - 0.50f) / 0.75f;
-            var popArc = MathF.Sin(u * MathF.PI) * 0.85f;
-            var zOffset = Mathf.Lerp(2.55f, 0f, u * u) + popArc;
-            var sc = Mathf.Lerp(0.12f, 1.0f, MathF.Min(1f, u * 1.45f));
+            // Emerge smoothly out of the Gothic dimensional rift, arc slightly forward, and descend onto the slate desk
+            var u = (t - 0.60f) / 0.75f;
+            var popArc = MathF.Sin(u * MathF.PI) * 0.68f;
+            var zOffset = Mathf.Lerp(2.38f, 0f, u * u) + popArc;
+            var sc = Mathf.Lerp(0.14f, 1.0f, MathF.Min(1f, u * 1.45f));
             art.Root.Position = art.BasePos + new Vector3(0f, 0f, zOffset);
             art.Root.Scale = Vector3.One * sc;
-            art.Root.RotationDegrees = new Vector3(0f, 0f, (1f - u) * 320f);
+            art.Root.RotationDegrees = new Vector3(0f, 0f, (1f - u) * 240f);
             return;
         }
 
-        // Tactile landing bounce & settle on the desk
-        var bt = t - 1.25f;
-        var bounce = bt < 0.55f ? MathF.Abs(MathF.Sin(bt * 12.5f)) * MathF.Exp(-bt * 5.8f) : 0f;
-        art.Root.Position = art.BasePos + new Vector3(0f, 0f, bounce * 0.42f);
-        var squash = bt < 0.18f ? 1f + MathF.Sin(bt / 0.18f * MathF.PI) * 0.14f : 1f;
-        art.Root.Scale = new Vector3(squash, squash, 1f / MathF.Max(0.86f, squash));
+        // Tactile metallic landing bounce & settle on the desk
+        var bt = t - 1.35f;
+        var bounce = bt < 0.55f ? MathF.Abs(MathF.Sin(bt * 12.0f)) * MathF.Exp(-bt * 5.8f) : 0f;
+        art.Root.Position = art.BasePos + new Vector3(0f, 0f, bounce * 0.36f);
+        var squash = bt < 0.18f ? 1f + MathF.Sin(bt / 0.18f * MathF.PI) * 0.12f : 1f;
+        art.Root.Scale = new Vector3(squash, squash, 1f / MathF.Max(0.88f, squash));
         art.Root.RotationDegrees = Vector3.Zero;
     }
 
@@ -1896,7 +1930,7 @@ void fragment() {
         _orreryIntroTimer += dt;
         var t = _orreryIntroTimer;
 
-        if (!_orreryIntroLanded && t >= 1.25f)
+        if (!_orreryIntroLanded && t >= 1.35f)
         {
             _orreryIntroLanded = true;
             _astrolabeSpinBoost = 1.4f;
@@ -1905,53 +1939,105 @@ void fragment() {
             if (_orreryUnlockBannerLabel is not null && GodotObject.IsInstanceValid(_orreryUnlockBannerLabel))
             {
                 var maxUnlocked = Match3Balance.MaxUnlockedAscension(_highestClearedAscension);
-                _orreryUnlockBannerLabel.Text = Match3Loc.FormatForPlatform(string.Format(
+                _orreryUnlockBannerLabel.Text = string.Format(
                     CultureInfo.InvariantCulture,
                     Match3Loc.Tr(_lang, "menu.orrery_unlocked_banner"),
-                    maxUnlocked));
+                    maxUnlocked);
             }
             _orreryUnlockBannerTimer = 9.5f;
         }
 
+        // Compute refined vertical dimensional tear-open -> breathing hold -> vertical seal-shut envelope
+        float scaleX;
+        float scaleY;
+        float alpha;
+        float shimmer;
+        if (t < 0.60f)
+        {
+            var u = t / 0.60f;
+            var easeY = 1f - MathF.Pow(1f - u, 3f);
+            var easeX = u < 0.20f ? (u / 0.20f) * 0.12f : (0.12f + 0.88f * (1f - MathF.Pow(1f - (u - 0.20f) / 0.80f, 2.6f)));
+            scaleX = MathF.Max(0.03f, easeX);
+            scaleY = MathF.Max(0.05f, easeY * 1.04f);
+            alpha = Math.Clamp(u * 2.2f, 0f, 1f);
+            shimmer = u * 0.85f;
+        }
+        else if (t < 1.50f)
+        {
+            var hold = t - 0.60f;
+            var emergePulse = hold < 0.35f ? MathF.Sin(hold / 0.35f * MathF.PI) * 0.14f : 0f;
+            scaleX = 1.0f + emergePulse + 0.03f * MathF.Sin(hold * 6.5f);
+            scaleY = 1.04f + emergePulse * 0.65f + 0.025f * MathF.Cos(hold * 5.2f);
+            alpha = 1f;
+            shimmer = 0.65f + emergePulse * 3.0f;
+        }
+        else
+        {
+            var u = Math.Clamp((t - 1.50f) / 0.85f, 0f, 1f);
+            var easeClose = u * u;
+            scaleX = MathF.Max(0.02f, 1.0f - easeClose * 0.96f);
+            scaleY = MathF.Max(0.04f, 1.04f * (1f - MathF.Pow(u, 1.8f) * 0.72f));
+            alpha = 1f - MathF.Pow(u, 1.4f);
+            shimmer = (1f - u) * 0.9f;
+        }
+
         if (_blackHoleRig is not null && GodotObject.IsInstanceValid(_blackHoleRig))
         {
-            float scale;
-            if (t < 0.50f)
+            _blackHoleRig.Visible = alpha > 0.015f;
+            _blackHoleRig.Scale = new Vector3(scaleX, scaleY, 1f);
+            if (_blackHoleOuterRing is MeshInstance3D riftQuad && GodotObject.IsInstanceValid(riftQuad) &&
+                riftQuad.MaterialOverride is ShaderMaterial rMat)
             {
-                var u = t / 0.50f;
-                scale = (1f - MathF.Pow(1f - u, 3f)) * 1.18f;
+                rMat.SetShaderParameter("u_time", t);
+                rMat.SetShaderParameter("u_alpha", alpha);
+                rMat.SetShaderParameter("u_shimmer", shimmer);
             }
-            else if (t < 1.35f)
-            {
-                scale = 1.18f + 0.08f * MathF.Sin((t - 0.50f) * 14f);
-            }
-            else
-            {
-                var u = Math.Clamp((t - 1.35f) / 0.72f, 0f, 1f);
-                scale = 1.18f * (1f - u * u);
-            }
+        }
 
-            _blackHoleRig.Visible = scale > 0.015f;
-            _blackHoleRig.Scale = Vector3.One * MathF.Max(0.01f, scale);
-            if (_blackHoleOuterRing is MeshInstance3D vortexQuad && GodotObject.IsInstanceValid(vortexQuad) &&
-                vortexQuad.MaterialOverride is ShaderMaterial vMat)
+        if (_portalLight is not null && GodotObject.IsInstanceValid(_portalLight))
+        {
+            var flicker = 0.90f + 0.10f * MathF.Sin(t * 13.5f);
+            _portalLight.LightEnergy = alpha * (3.2f + shimmer * 1.8f) * flicker;
+            _portalLight.Visible = _portalLight.LightEnergy > 0.03f;
+        }
+
+        // Animate the 26 floating arcane embers & golden dust motes (swirl -> emergence burst -> upward fade)
+        var burstT = MathF.Max(0f, t - 0.60f);
+        var particleFade = t < 0.25f ? t / 0.25f : (t > 1.75f ? Math.Clamp(1f - (t - 1.75f) / 0.75f, 0f, 1f) : 1f);
+        for (var i = 0; i < _portalParticles.Count; i++)
+        {
+            var p = _portalParticles[i];
+            if (!GodotObject.IsInstanceValid(p.Mesh))
+                continue;
+
+            var ang = p.BaseAngle + t * p.AngularSpeed;
+            var radial = p.BaseRadius * (0.45f + 0.55f * scaleX) + burstT * p.BurstSpeed * 0.85f;
+            var x = MathF.Cos(ang) * radial * 0.78f;
+            var y = MathF.Sin(ang) * radial * 0.36f;
+            var z = p.HeightOffset * scaleY + burstT * p.DriftSpeed * 0.72f + MathF.Sin(t * 4.2f + p.Phase) * 0.14f;
+            var twinkle = 0.68f + 0.32f * MathF.Sin(t * 8.5f + p.Phase);
+            var pa = particleFade * twinkle * 0.92f;
+
+            p.Mesh.Visible = pa > 0.02f;
+            if (p.Mesh.Visible)
             {
-                vMat.SetShaderParameter("u_time", t);
-                vMat.SetShaderParameter("u_intensity", Math.Clamp(scale / 1.15f, 0f, 1f));
+                p.Mesh.Position = new Vector3(x, y, z);
+                p.Mesh.Scale = Vector3.One * (p.BaseScale * (0.75f + 0.25f * twinkle) * Math.Clamp(1.1f - burstT * 0.32f, 0.35f, 1.1f));
+                var c = p.Material.AlbedoColor;
+                c.A = pa;
+                p.Material.AlbedoColor = c;
             }
-            if (_blackHoleInnerRing is not null && GodotObject.IsInstanceValid(_blackHoleInnerRing))
-                _blackHoleInnerRing.RotateZ(-dt * 5.8f);
         }
 
         if (_landingShockwave is not null && GodotObject.IsInstanceValid(_landingShockwave) && _landingShockwaveMat is not null)
         {
-            if (t >= 1.25f && t < 2.05f)
+            if (t >= 1.35f && t < 2.15f)
             {
-                var u = (t - 1.25f) / 0.80f;
+                var u = (t - 1.35f) / 0.80f;
                 _landingShockwave.Visible = true;
-                _landingShockwave.Scale = Vector3.One * (0.45f + u * 3.2f);
+                _landingShockwave.Scale = Vector3.One * (0.45f + u * 3.1f);
                 var col = _landingShockwaveMat.AlbedoColor;
-                col.A = (1f - u) * (1f - u) * 0.88f;
+                col.A = (1f - u) * (1f - u) * 0.86f;
                 _landingShockwaveMat.AlbedoColor = col;
             }
             else
@@ -1960,7 +2046,7 @@ void fragment() {
             }
         }
 
-        if (t >= 2.20f)
+        if (t >= 2.55f)
         {
             CleanupBlackHoleRig();
             _orreryIntroTimer = -1f;
@@ -1973,7 +2059,13 @@ void fragment() {
             _blackHoleRig.QueueFree();
         _blackHoleRig = null;
         _blackHoleOuterRing = null;
+        if (_blackHoleInnerRing is not null && GodotObject.IsInstanceValid(_blackHoleInnerRing))
+            _blackHoleInnerRing.QueueFree();
         _blackHoleInnerRing = null;
+        _portalParticles.Clear();
+        if (_portalLight is not null && GodotObject.IsInstanceValid(_portalLight))
+            _portalLight.QueueFree();
+        _portalLight = null;
         if (_landingShockwave is not null && GodotObject.IsInstanceValid(_landingShockwave))
             _landingShockwave.QueueFree();
         _landingShockwave = null;
@@ -2031,10 +2123,10 @@ void fragment() {
         if (_orreryUnlockBannerLabel is not null && GodotObject.IsInstanceValid(_orreryUnlockBannerLabel))
         {
             var maxUnlocked = Match3Balance.MaxUnlockedAscension(_highestClearedAscension);
-            _orreryUnlockBannerLabel.Text = Match3Loc.FormatForPlatform(string.Format(
+            _orreryUnlockBannerLabel.Text = string.Format(
                 CultureInfo.InvariantCulture,
                 Match3Loc.Tr(_lang, "menu.orrery_unlocked_banner"),
-                maxUnlocked));
+                maxUnlocked);
         }
 
         if (_rig is not null)
@@ -2281,7 +2373,7 @@ void fragment() {
             var cls = StarterClassCatalog.All[i];
             var active = string.Equals(cls.Id, _selectedClassId, StringComparison.Ordinal);
             var label = isEn ? cls.NameEn : cls.NameZh;
-            _classButtons[i].Text = Match3Loc.FormatForPlatform(active ? $"★ {label}" : label);
+            _classButtons[i].Text = active ? $"★ {label}" : label;
             _classButtons[i].AddThemeColorOverride("font_color", active ? GothicUiTheme.BrightGold : GothicUiTheme.ParchmentIvory);
         }
 
@@ -2289,26 +2381,26 @@ void fragment() {
         var daily = DailyRunCatalog.Resolve(DailyRunCatalog.TodayUtcKey());
         if (_dailyMode)
         {
-            _dailyToggleBtn.Text = Match3Loc.FormatForPlatform(string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.daily.on"), daily.DateKey[5..]));
+            _dailyToggleBtn.Text = string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.daily.on"), daily.DateKey[5..]);
             _dailyToggleBtn.AddThemeColorOverride("font_color", new Color(1.0f, 0.76f, 0.42f));
             var mName = isEn ? daily.Modifier.NameEn : daily.Modifier.NameZh;
             var mDesc = isEn ? daily.Modifier.DescEn : daily.Modifier.DescZh;
-            _classDescLabel.Text = Match3Loc.FormatForPlatform($"DAILY [{mName}] {mDesc}");
+            _classDescLabel.Text = $"DAILY [{mName}] {mDesc}";
             _classDescLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.74f, 0.56f));
         }
         else
         {
             _dailyToggleBtn.Text = Match3Loc.Tr(_lang, "menu.daily.off");
             _dailyToggleBtn.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
-            _classDescLabel.Text = Match3Loc.FormatForPlatform(isEn ? selected.DescEn : selected.DescZh);
+            _classDescLabel.Text = isEn ? selected.DescEn : selected.DescZh;
             _classDescLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
         }
 
-        _featsBadgeLabel.Text = Match3Loc.FormatForPlatform(string.Format(
+        _featsBadgeLabel.Text = string.Format(
             CultureInfo.InvariantCulture,
             Match3Loc.Tr(_lang, "menu.feats.badge"),
             _featsCount,
-            FeatsCatalog.All.Count));
+            FeatsCatalog.All.Count);
     }
 
 }
