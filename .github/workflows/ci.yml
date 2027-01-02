@@ -86,8 +86,9 @@ jobs:
 
       - name: Install itch.io butler CLI
         run: |
+          mkdir -p "$HOME/.local/bin"
           curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
-          unzip -q butler.zip -d "$HOME/.local/bin"
+          unzip -qo butler.zip -d "$HOME/.local/bin"
           chmod +x "$HOME/.local/bin/butler"
           "$HOME/.local/bin/butler" -V
 
