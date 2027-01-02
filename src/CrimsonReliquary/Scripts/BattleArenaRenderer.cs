@@ -354,7 +354,8 @@ public partial class BattleArenaRenderer : Node
             root, _plazaCenterX, _plazaCenterY, _plazaWorldZ, _plazaSize, wardRadiusWorld, _dividerX);
 
         _heroRig = GothicCharacterFactory.BuildVampireHunter();
-        _heroRig.Root.Position = new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.16f);
+        // Coplanar with SanctumWhiteHitboxRing (_plazaWorldZ + 0.085f) so hero foot ring & hurtbox ring share the exact screen-space center!
+        _heroRig.Root.Position = new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.085f);
         root.AddChild(_heroRig.Root);
 
         _muzzleFlashLight = new OmniLight3D
@@ -503,9 +504,10 @@ public partial class BattleArenaRenderer : Node
             var m = mercs[i];
             var rig = GothicCharacterFactory.BuildMercenaryRig(m, i);
             var (mx, my) = BattleRules.GetMercenaryPosition(i, mercs.Count, m.WingSlot);
-            // Generous orbit spacing around the stone Sanctum medallion parapet; elevated Z keeps defenders crisp above fodder swarms!
-            const float visualOrbitBoost = 2.76f;
-            var basePos = ArenaToWorld(mx * visualOrbitBoost, my * visualOrbitBoost) + new Vector3(0f, 0f, 0.24f);
+            // Position all 4 mercenaries cleanly INSIDE the white Sanctum hurtbox barrier (r=0.78 inside wardRadiusWorld=1.20),
+            // coplanar with the Hero pedestal & white ring for zero perspective drift!
+            const float visualOrbitBoost = 1.66f;
+            var basePos = ArenaToWorld(mx * visualOrbitBoost, my * visualOrbitBoost) + new Vector3(0f, 0f, 0.085f);
             rig.Root.Position = basePos;
             var facingLeft = mx < -0.05f;
             rig.Sprite.FlipH = facingLeft;
@@ -898,10 +900,11 @@ public partial class BattleArenaRenderer : Node
         }
 
         var standeePose = Match3EffectsController.MenuPoseAmount;
-        _heroRig.Root.Position = new Vector3(_plazaCenterX + _heroRecoilX, _plazaCenterY + _heroRecoilY, _plazaWorldZ + 0.36f);
+        // Stay coplanar with SanctumWhiteHitboxRing (_plazaWorldZ + 0.085f) in overhead play so both concentric circles align to sub-pixel accuracy!
+        _heroRig.Root.Position = new Vector3(_plazaCenterX + _heroRecoilX, _plazaCenterY + _heroRecoilY, _plazaWorldZ + 0.085f);
         _heroRig.Root.RotationDegrees = new Vector3(0f, 0f, Mathf.Clamp(-_heroRecoilX * 18f, -6f, 6f));
         _heroRig.Sprite.RotationDegrees = new Vector3(58f * standeePose, 0f, 0f);
-        _heroRig.Sprite.Position = new Vector3(0f, 0.33f - 0.15f * standeePose, 0.06f + 0.34f * standeePose);
+        _heroRig.Sprite.Position = new Vector3(0f, 0.26f - 0.12f * standeePose, 0.06f + 0.34f * standeePose);
         _heroRig.Sprite.FlipH = _heroFacingLeft;
         _heroRig.Sprite.Scale = Vector3.One;
         _heroRig.Sprite.SetInstanceShaderParameter("attack_glow", _heroAttackGlow);

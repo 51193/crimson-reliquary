@@ -123,8 +123,8 @@ public sealed class BattleDropItem
 public static class BattleRules
 {
     public const float ArenaHalfExtent = 6.6f;
-    public const float SanctumContactRadius = 1.15f;
-    public const float SpawnRingRadius = 7.45f;
+    public const float SanctumContactRadius = Match3Keys.BattleHeroContactDistance;
+    public const float SpawnRingRadius = 7.95f;
     public const float MaxKnockbackRadius = ArenaHalfExtent - 0.55f;
     public const float BossMaxKnockbackRadius = ArenaHalfExtent - 1.15f;
 

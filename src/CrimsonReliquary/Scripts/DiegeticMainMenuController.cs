@@ -1640,7 +1640,7 @@ public partial class DiegeticMainMenuController : Node
                 {
                     "start" => Match3Loc.Tr(_lang, "menu.prop.start"),
                     "resume" => Match3Loc.Tr(_lang, "menu.prop.resume"),
-                    "continue" => Match3Loc.Tr(_lang, "menu.prop.continue"),
+                    "continue" => Match3Loc.Tr(_lang, _hasAnySave ? "menu.prop.continue" : "menu.prop.continue_empty"),
                     "load_toggle" => Match3Loc.Tr(_lang, "menu.prop.load"),
                     "difficulty" => _ascension == 0
                         ? Match3Loc.Tr(_lang, "menu.prop.asc_silver")
@@ -1663,6 +1663,16 @@ public partial class DiegeticMainMenuController : Node
     {
         if (_rig is null)
             return;
+
+        foreach (var art in _rig.Artifacts)
+        {
+            if (string.Equals(art.ActionId, "continue", StringComparison.Ordinal)
+                && art.Nameplate is not null && GodotObject.IsInstanceValid(art.Nameplate))
+            {
+                art.Nameplate.Text = Match3Loc.Tr(_lang, _hasAnySave ? "menu.prop.continue" : "menu.prop.continue_empty");
+                break;
+            }
+        }
 
         for (var i = 0; i < _rig.SaveScrolls.Count && i < _manualSlots.Length; i++)
         {
