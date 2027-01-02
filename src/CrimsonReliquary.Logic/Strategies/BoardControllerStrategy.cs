@@ -395,8 +395,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             var battle = session.FindByName(Match3Keys.BattleEntityName);
             if (battle is not null)
             {
-                battle.SetData(Match3Keys.BattleGold,
-                    (battle.TryGetData<int>(Match3Keys.BattleGold, out var curGold) ? curGold : 0) + shatteredBloodstones * Match3Balance.BloodstoneShatterGold);
+                BattleControllerStrategy.AddGold(battle, shatteredBloodstones * Match3Balance.BloodstoneShatterGold);
                 var skills = AugmentCatalog.DeserializeActiveSkills(
                     battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson, out var skillsJson) ? skillsJson : null);
                 if (skills.Count > 0)

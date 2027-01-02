@@ -135,8 +135,15 @@ public static class Match3Balance
     /// <summary>Ordered metadata catalog for all 16 Blood-Moon Ascension levels (0..15).</summary>
     public static IReadOnlyList<AscensionTierDefinition> AllAscensionTiers => _ascensionTiers;
 
-    /// <summary>Clamps any raw persisted integer into the valid Ascension range [0, 15].</summary>
+    /// <summary>Clamps any raw persisted integer into the valid Ascension range [0, 5].</summary>
     public static int ClampAscension(int raw) => Math.Clamp(raw, 0, Match3Keys.MaxAscensionLevel);
+
+    /// <summary>
+    ///     Returns the highest Ascension tier unlocked for selection given <paramref name="highestCleared" />.
+    ///     A fresh save (<c>-1</c>) starts at A0; clearing A0 unlocks A1, clearing A1 unlocks A2, up to A5.
+    /// </summary>
+    public static int MaxUnlockedAscension(int highestCleared) =>
+        highestCleared < 0 ? 0 : ClampAscension(highestCleared + 1);
 
     /// <summary>Returns the normalized eclipse intensity in [0, 1] driving progressive crimson visuals.</summary>
     public static float ComputeEclipseIntensity(int ascension) =>

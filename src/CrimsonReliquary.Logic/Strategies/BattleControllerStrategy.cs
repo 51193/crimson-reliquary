@@ -212,7 +212,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 var grant = Math.Min(allowance, stats.TopazGoldPerClear);
                 if (grant > 0)
                 {
-                    entity.SetData(Match3Keys.BattleGold, BattleDataReader.ReadInt(entity, Match3Keys.BattleGold) + grant);
+                    AddGold(entity, grant);
                     entity.SetData(Match3Keys.BattleStageTopazGoldEarned, stageTopaz + grant);
                 }
             }
@@ -972,8 +972,11 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 }
 
                 entity.SetData(Match3Keys.BattleVictory, true);
-                var highestCleared = ctx.SystemBlackboard.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey, out var prevClear) ? Math.Max(prevClear, ascension) : ascension;
+                var prevClear = ctx.SystemBlackboard.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey, out var savedClear) ? savedClear : -1;
+                var highestCleared = Math.Max(prevClear, ascension);
                 ctx.SystemBlackboard.SetValue(Match3Keys.SystemHighestClearedAscensionKey, highestCleared);
+                if (prevClear < 0 && highestCleared >= 0)
+                    ctx.SystemBlackboard.SetValue(Match3Keys.SystemOrreryIntroPendingKey, true);
                 TryUnlockFeat(entity, ctx, "dawn_victory");
                 if (ascension >= 3) TryUnlockFeat(entity, ctx, "ascension_3");
                 if (ascension >= 5) TryUnlockFeat(entity, ctx, "ascension_5");
@@ -1306,8 +1309,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             InterestBonus = Math.Min(stats.InterestCap, gold / 10)
         };
 
-        gold += reward.TotalEarned;
-        entity.SetData(Match3Keys.BattleGold, gold);
+        AddGold(entity, reward.TotalEarned);
         entity.SetData(Match3Keys.BattleLastRewardKey, reward);
 
         if (Match3Telemetry.HasListeners)
@@ -1548,6 +1550,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.BattleSanctumMaxHp, startHp);
         entity.SetData(Match3Keys.BattleSanctumHitSeq, 0);
         entity.SetData(Match3Keys.BattleGold, startGold);
+        entity.SetData(Match3Keys.BattleTotalGoldEarned, startGold);
+        entity.SetData(Match3Keys.BattleTotalXpEarned, 0);
         entity.SetData(Match3Keys.BattleShopOpen, false);
         entity.SetData(Match3Keys.BattleShopOffersKey, ShopOfferList.Empty);
         entity.SetData(Match3Keys.BattleShopRerollCost, ascProfile.ShopBaseRerollCost);
@@ -1772,6 +1776,14 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         }
     }
 
+    internal static void AddGold(ISndEntity battle, int amount)
+    {
+        if (amount <= 0)
+            return;
+        battle.SetData(Match3Keys.BattleGold, BattleDataReader.ReadInt(battle, Match3Keys.BattleGold) + amount);
+        battle.SetData(Match3Keys.BattleTotalGoldEarned, BattleDataReader.ReadInt(battle, Match3Keys.BattleTotalGoldEarned) + amount);
+    }
+
     internal static void ApplyAbsorbedDrops(
         ISndEntity battle,
         int rawXp,
@@ -1783,13 +1795,14 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         {
             var goldMult = stats.GoldGainMultiplier * (dailyMod?.GoldMult ?? 1f);
             var gainedGold = Math.Max(1, (int)MathF.Round(rawGold * goldMult));
-            battle.SetData(Match3Keys.BattleGold, BattleDataReader.ReadInt(battle, Match3Keys.BattleGold) + gainedGold);
+            AddGold(battle, gainedGold);
             battle.SetData(Match3Keys.BattleGoldPickupSeq, BattleDataReader.ReadInt(battle, Match3Keys.BattleGoldPickupSeq) + 1);
         }
 
         if (rawXp > 0)
         {
             var gainedXp = Math.Max(1, (int)MathF.Round(rawXp * stats.XpGainMultiplier));
+            battle.SetData(Match3Keys.BattleTotalXpEarned, BattleDataReader.ReadInt(battle, Match3Keys.BattleTotalXpEarned) + gainedXp);
             var xp = BattleDataReader.ReadInt(battle, Match3Keys.BattleXp) + gainedXp;
             var level = Math.Max(1, BattleDataReader.ReadInt(battle, Match3Keys.BattleLevel, 1));
             var xpToNext = Math.Max(10, BattleDataReader.ReadInt(battle, Match3Keys.BattleXpToNext, BattleRules.XpRequiredForLevel(level)));
@@ -1809,7 +1822,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             }
 
             if (levelUpGoldEarned > 0)
-                battle.SetData(Match3Keys.BattleGold, BattleDataReader.ReadInt(battle, Match3Keys.BattleGold) + levelUpGoldEarned);
+                AddGold(battle, levelUpGoldEarned);
 
             battle.SetData(Match3Keys.BattleXp, xp);
             battle.SetData(Match3Keys.BattleLevel, level);
@@ -1852,10 +1865,10 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         switch (node.Id)
         {
             case "p_cc_windfall":
-                entity.SetData(Match3Keys.BattleGold, BattleDataReader.ReadInt(entity, Match3Keys.BattleGold) + 45);
+                AddGold(entity, 45);
                 break;
             case "p_gm_discount":
-                entity.SetData(Match3Keys.BattleGold, BattleDataReader.ReadInt(entity, Match3Keys.BattleGold) + 20);
+                AddGold(entity, 20);
                 break;
             case "t_rv_3":
             case "p_cc_chalice":

@@ -310,4 +310,66 @@ public sealed class UnifiedTalentAndXpTests
             Assert.Equal(i, offers[i].SlotIndex);
         }
     }
+
+    [Fact]
+    public void ProgressiveAscensionUnlock_AndFirstVictoryOrreryIntro_WorkAsExpected()
+    {
+        Assert.Equal(0, Match3Balance.MaxUnlockedAscension(-1));
+        Assert.Equal(1, Match3Balance.MaxUnlockedAscension(0));
+        Assert.Equal(2, Match3Balance.MaxUnlockedAscension(1));
+        Assert.Equal(5, Match3Balance.MaxUnlockedAscension(4));
+        Assert.Equal(5, Match3Balance.MaxUnlockedAscension(5));
+
+        using var host = BalanceRegressionTests.CreateBattleHost("progressive-unlock-orrery");
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+        battle.InvokeStrategy(Match3Keys.BattleResetActive);
+        battle.SetData(Match3Keys.AugmentsPendingChoicesKey, StringIdList.Empty);
+
+        // Verify cumulative gold & XP tracking on BattleTotalGoldEarned / BattleTotalXpEarned via real magnetic drop pickup
+        var initialGold = battle.GetData<int>(Match3Keys.BattleTotalGoldEarned);
+        var drops = new List<BattleDropItem>
+        {
+            new() { Id = 1, Kind = BattleDropKind.Gold, Value = 15, PosX = 0.05f, PosY = 0f, Age = 0.6f, Magnetized = true },
+            new() { Id = 2, Kind = BattleDropKind.XpElite, Value = 90, PosX = -0.05f, PosY = 0f, Age = 0.6f, Magnetized = true }
+        };
+        battle.SetData(Match3Keys.BattleDropsJson, BattleRules.SerializeDrops(drops));
+        for (var i = 0; i < 6; i++)
+            host.DriveFrame(0.1);
+        Assert.Equal(initialGold + 15, battle.GetData<int>(Match3Keys.BattleTotalGoldEarned));
+        Assert.Equal(90, battle.GetData<int>(Match3Keys.BattleTotalXpEarned));
+
+        // Simulate clearing Stage 9 (Boss defeated & quota met) on a brand-new save -> sets SystemOrreryIntroPendingKey!
+        battle.SetData(Match3Keys.BattleStage, Match3Keys.BattleCampaignMaxStage);
+        battle.SetData(Match3Keys.BattleStageBossSpawned, true);
+        battle.SetData(Match3Keys.BattleStageQuota, 10);
+        battle.SetData(Match3Keys.BattleStageSpawned, 10);
+        battle.SetData(Match3Keys.BattleStageKills, 10);
+        battle.SetData(Match3Keys.BattleEnemiesJson, "[]");
+        battle.SetData(Match3Keys.BattleDropsJson, "[]");
+        battle.SetData(Match3Keys.AugmentsPendingChoicesKey, StringIdList.Empty);
+        battle.SetData(Match3Keys.BattlePendingLevelUps, 0);
+        host.DriveFrame(0.1);
+
+        Assert.True(battle.GetData<bool>(Match3Keys.BattleVictory));
+        Assert.True(host.Context.State.SystemBlackboard.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey, out var clearedAsc));
+        Assert.Equal(0, clearedAsc);
+        Assert.True(host.Context.State.SystemBlackboard.TryGet<bool>(Match3Keys.SystemOrreryIntroPendingKey, out var pendingIntro) && pendingIntro);
+
+        // Clearing the flag and winning a second run must NOT re-trigger the first-time black-hole intro!
+        host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemOrreryIntroPendingKey, false);
+        battle.InvokeStrategy(Match3Keys.BattleResetActive);
+        battle.SetData(Match3Keys.AugmentsPendingChoicesKey, StringIdList.Empty);
+        battle.SetData(Match3Keys.BattleStage, Match3Keys.BattleCampaignMaxStage);
+        battle.SetData(Match3Keys.BattleStageBossSpawned, true);
+        battle.SetData(Match3Keys.BattleStageQuota, 10);
+        battle.SetData(Match3Keys.BattleStageSpawned, 10);
+        battle.SetData(Match3Keys.BattleStageKills, 10);
+        battle.SetData(Match3Keys.BattleEnemiesJson, "[]");
+        battle.SetData(Match3Keys.BattleDropsJson, "[]");
+        host.DriveFrame(0.1);
+
+        Assert.True(battle.GetData<bool>(Match3Keys.BattleVictory));
+        Assert.True(host.Context.State.SystemBlackboard.TryGet<bool>(Match3Keys.SystemOrreryIntroPendingKey, out var pendingIntroAfter) && !pendingIntroAfter);
+    }
 }

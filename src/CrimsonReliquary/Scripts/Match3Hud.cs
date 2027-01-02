@@ -110,23 +110,29 @@ public partial class Match3Hud : CanvasLayer
     private Button _shopRerollBtn = null!;
     private Button _shopNextBtn = null!;
 
-    // Game Over overlay
-    private ColorRect _gameOverOverlay = null!;
-    private Label _gameOverTitleLabel = null!;
-    private Label _gameOverSubLabel = null!;
-    private Label _gameOverSummaryLabel = null!;
-    private Button _gameOverRetryBtn = null!;
-    private Button _gameOverLoadBtn = null!;
-    private Button _gameOverCopyBtn = null!;
-
-    // Campaign Victory overlay (Wave 15 cleared)
-    private ColorRect _victoryOverlay = null!;
-    private Label _victoryTitleLabel = null!;
-    private Label _victorySubLabel = null!;
-    private Label _victorySummaryLabel = null!;
-    private Button _victoryEndlessBtn = null!;
-    private Button _victoryReplayBtn = null!;
-    private Button _victoryCopyBtn = null!;
+    // Unified AAA Full-Screen Victory / Defeat Settlement Screen
+    private ColorRect _settlementOverlay = null!;
+    private PanelContainer _settlementOuterFrame = null!;
+    private PanelContainer _settlementInnerFrame = null!;
+    private Label _settlementTitleLabel = null!;
+    private Label _settlementSubLabel = null!;
+    private PanelContainer _settlementUnlockPanel = null!;
+    private Label _settlementUnlockLabel = null!;
+    private Label _settlementTalentsHeader = null!;
+    private VBoxContainer _settlementLinesBox = null!;
+    private Label _settlementStatsHeader = null!;
+    private Label _settlementScoreCaption = null!;
+    private Label _settlementScoreValue = null!;
+    private GridContainer _settlementStatsGrid = null!;
+    private Button _settlementMenuBtn = null!;
+    private Button _settlementCopyBtn = null!;
+    private string _renderedSettlementKey = string.Empty;
+    private float _settlementAnimTime;
+    private int _settlementTargetScore;
+    private int _settlementLastTickStep;
+    private bool _settlementFinishChimePlayed;
+    private bool _settlementWasOpen;
+    private static readonly Texture2D?[] _numeralTextures = new Texture2D?[6];
 
     // Stage 1 non-intrusive onboarding banner
     private PanelContainer _onboardingPanel = null!;
@@ -212,8 +218,7 @@ public partial class Match3Hud : CanvasLayer
         BuildPrepOverlay(_hudRoot);
         BuildDraftOverlay(_hudRoot);
         BuildCodexOverlay(_hudRoot);
-        BuildGameOverOverlay(_hudRoot);
-        BuildVictoryOverlay(_hudRoot);
+        BuildSettlementOverlay(_hudRoot);
         BuildPauseOverlay(_hudRoot);
 
         ApplyLocalizedStaticLabels();
@@ -1364,158 +1369,713 @@ public partial class Match3Hud : CanvasLayer
         wrapper.AddChild(_draftCardsBox);
     }
 
-    private void BuildGameOverOverlay(Control root)
+    private void BuildSettlementOverlay(Control root)
     {
-        _gameOverOverlay = new ColorRect
+        _settlementOverlay = new ColorRect
         {
-            Name = "GameOverOverlay",
-            Color = new Color(0.012f, 0.005f, 0.012f, 0.82f),
+            Name = "SettlementOverlay",
+            Color = new Color(0.010f, 0.005f, 0.014f, 0.90f),
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Stop
         };
-        _gameOverOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        root.AddChild(_gameOverOverlay);
+        _settlementOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(_settlementOverlay);
 
-        var center = new CenterContainer();
-        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _gameOverOverlay.AddChild(center);
+        var screenMargin = new MarginContainer();
+        screenMargin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        screenMargin.AddThemeConstantOverride("margin_left", 44);
+        screenMargin.AddThemeConstantOverride("margin_right", 44);
+        screenMargin.AddThemeConstantOverride("margin_top", 26);
+        screenMargin.AddThemeConstantOverride("margin_bottom", 26);
+        _settlementOverlay.AddChild(screenMargin);
 
-        // Bespoke double-beveled Gothic cathedral reliquary defeat plaque (matches Augment Draft craft tier, ZERO neon-pink box glow!)
-        var outerCard = new PanelContainer { CustomMinimumSize = new Vector2(540, 310) };
-        outerCard.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.11f, 0.036f, 0.044f, 0.99f),
-            new Color(0.84f, 0.64f, 0.34f, 0.95f),
+        _settlementOuterFrame = new PanelContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        _settlementOuterFrame.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.095f, 0.038f, 0.042f, 0.99f),
+            new Color(0.92f, 0.72f, 0.36f, 0.98f),
             borderWidth: 2,
-            cornerRadius: 8,
-            shadowSize: 32,
-            shadowColor: new Color(0.0f, 0.0f, 0.0f, 0.90f)));
-        center.AddChild(outerCard);
+            cornerRadius: 10,
+            shadowSize: 40,
+            shadowColor: new Color(0.0f, 0.0f, 0.0f, 0.92f)));
+        screenMargin.AddChild(_settlementOuterFrame);
 
         var outerPad = new MarginContainer();
         outerPad.AddThemeConstantOverride("margin_left", 8);
         outerPad.AddThemeConstantOverride("margin_right", 8);
         outerPad.AddThemeConstantOverride("margin_top", 8);
         outerPad.AddThemeConstantOverride("margin_bottom", 8);
-        outerCard.AddChild(outerPad);
+        _settlementOuterFrame.AddChild(outerPad);
 
-        var card = new PanelContainer();
-        card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.056f, 0.022f, 0.032f, 0.98f),
-            new Color(0.66f, 0.16f, 0.22f, 0.88f),
-            borderWidth: 1,
-            cornerRadius: 5));
-        outerPad.AddChild(card);
-
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 32);
-        margin.AddThemeConstantOverride("margin_right", 32);
-        margin.AddThemeConstantOverride("margin_top", 24);
-        margin.AddThemeConstantOverride("margin_bottom", 24);
-        card.AddChild(margin);
-
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 12);
-        margin.AddChild(box);
-
-        var crestLbl = new Label { Text = Match3Loc.FormatForPlatform("❖  ✦  ❖"), HorizontalAlignment = HorizontalAlignment.Center };
-        crestLbl.AddThemeFontSizeOverride("font_size", 15);
-        crestLbl.AddThemeColorOverride("font_color", new Color(0.86f, 0.64f, 0.32f));
-        box.AddChild(crestLbl);
-
-        _gameOverTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        GothicUiTheme.StyleGildedTitle(_gameOverTitleLabel, 34, new Color(0.96f, 0.34f, 0.34f));
-        box.AddChild(_gameOverTitleLabel);
-
-        _gameOverSubLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        _gameOverSubLabel.AddThemeFontSizeOverride("font_size", 15);
-        _gameOverSubLabel.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
-        box.AddChild(_gameOverSubLabel);
-
-        box.AddChild(new ColorRect
+        _settlementInnerFrame = new PanelContainer
         {
-            CustomMinimumSize = new Vector2(0, 1),
-            Color = new Color(0.82f, 0.62f, 0.32f, 0.45f)
-        });
-
-        _gameOverSummaryLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        _gameOverSummaryLabel.AddThemeFontSizeOverride("font_size", 16);
-        _gameOverSummaryLabel.AddThemeColorOverride("font_color", new Color(0.92f, 0.86f, 0.74f));
-        box.AddChild(_gameOverSummaryLabel);
-
-        var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        buttons.AddThemeConstantOverride("separation", 14);
-        box.AddChild(buttons);
-
-        _gameOverRetryBtn = AddButton(buttons, string.Empty, OnNewGamePressed);
-        GothicUiTheme.ApplyCrimsonPrimaryButton(_gameOverRetryBtn);
-        _gameOverCopyBtn = AddButton(buttons, string.Empty, OnCopyBuildSummaryPressed);
-        _gameOverLoadBtn = AddButton(buttons, string.Empty, OnContinuePressed);
-    }
-
-    private void BuildVictoryOverlay(Control root)
-    {
-        _victoryOverlay = new ColorRect
-        {
-            Name = "VictoryOverlay",
-            Color = new Color(0.03f, 0.025f, 0.055f, 0.84f),
-            Visible = false,
-            MouseFilter = Control.MouseFilterEnum.Stop
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
         };
-        _victoryOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        root.AddChild(_victoryOverlay);
+        _settlementInnerFrame.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.045f, 0.022f, 0.032f, 0.98f),
+            new Color(0.68f, 0.50f, 0.26f, 0.86f),
+            borderWidth: 1,
+            cornerRadius: 6));
+        outerPad.AddChild(_settlementInnerFrame);
 
-        var center = new CenterContainer();
-        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _victoryOverlay.AddChild(center);
+        var innerMargin = new MarginContainer();
+        innerMargin.AddThemeConstantOverride("margin_left", 30);
+        innerMargin.AddThemeConstantOverride("margin_right", 30);
+        innerMargin.AddThemeConstantOverride("margin_top", 20);
+        innerMargin.AddThemeConstantOverride("margin_bottom", 20);
+        _settlementInnerFrame.AddChild(innerMargin);
 
-        var card = new PanelContainer { CustomMinimumSize = new Vector2(500, 275) };
-        card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.085f, 0.068f, 0.12f, 0.96f),
-            GothicUiTheme.BrightGold,
-            borderWidth: 3,
-            cornerRadius: 4,
-            shadowSize: 22,
-            shadowColor: new Color(0.85f, 0.62f, 0.18f, 0.40f)));
-        center.AddChild(card);
+        var rootVBox = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        rootVBox.AddThemeConstantOverride("separation", 12);
+        innerMargin.AddChild(rootVBox);
 
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 30);
-        margin.AddThemeConstantOverride("margin_right", 30);
-        margin.AddThemeConstantOverride("margin_top", 26);
-        margin.AddThemeConstantOverride("margin_bottom", 26);
-        card.AddChild(margin);
+        // ── Header Band ───────────────────────────────────────────────────
+        var headerVBox = new VBoxContainer();
+        headerVBox.AddThemeConstantOverride("separation", 4);
+        rootVBox.AddChild(headerVBox);
 
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 14);
-        margin.AddChild(box);
+        var titleRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        titleRow.AddThemeConstantOverride("separation", 16);
+        headerVBox.AddChild(titleRow);
 
-        _victoryTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        GothicUiTheme.StyleGildedTitle(_victoryTitleLabel, 32, GothicUiTheme.BrightGold);
-        box.AddChild(_victoryTitleLabel);
+        var flL = new Label { Text = Match3Loc.FormatForPlatform("❖ ───") };
+        flL.AddThemeFontSizeOverride("font_size", 16);
+        flL.AddThemeColorOverride("font_color", new Color(0.86f, 0.68f, 0.34f, 0.85f));
+        titleRow.AddChild(flL);
 
-        _victorySubLabel = new Label
+        _settlementTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_settlementTitleLabel, 34, GothicUiTheme.BrightGold);
+        titleRow.AddChild(_settlementTitleLabel);
+
+        var flR = new Label { Text = Match3Loc.FormatForPlatform("─── ❖") };
+        flR.AddThemeFontSizeOverride("font_size", 16);
+        flR.AddThemeColorOverride("font_color", new Color(0.86f, 0.68f, 0.34f, 0.85f));
+        titleRow.AddChild(flR);
+
+        _settlementSubLabel = new Label
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart
         };
-        _victorySubLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
-        box.AddChild(_victorySubLabel);
+        _settlementSubLabel.AddThemeFontSizeOverride("font_size", 14);
+        _settlementSubLabel.AddThemeColorOverride("font_color", new Color(0.86f, 0.80f, 0.70f));
+        headerVBox.AddChild(_settlementSubLabel);
 
-        box.AddChild(new HSeparator());
+        _settlementUnlockPanel = new PanelContainer
+        {
+            Visible = false,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter
+        };
+        _settlementUnlockPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.24f, 0.068f, 0.092f, 0.96f),
+            new Color(1.0f, 0.84f, 0.38f, 0.98f),
+            borderWidth: 1,
+            cornerRadius: 6,
+            shadowSize: 12,
+            shadowColor: new Color(0.95f, 0.62f, 0.18f, 0.35f)));
+        headerVBox.AddChild(_settlementUnlockPanel);
 
-        _victorySummaryLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        _victorySummaryLabel.AddThemeFontSizeOverride("font_size", 17);
-        box.AddChild(_victorySummaryLabel);
+        var unlockPad = new MarginContainer();
+        unlockPad.AddThemeConstantOverride("margin_left", 18);
+        unlockPad.AddThemeConstantOverride("margin_right", 18);
+        unlockPad.AddThemeConstantOverride("margin_top", 5);
+        unlockPad.AddThemeConstantOverride("margin_bottom", 5);
+        _settlementUnlockPanel.AddChild(unlockPad);
 
-        var buttons = new HBoxContainer();
-        buttons.AddThemeConstantOverride("separation", 12);
-        box.AddChild(buttons);
+        _settlementUnlockLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_settlementUnlockLabel, 14, GothicUiTheme.BrightGold);
+        unlockPad.AddChild(_settlementUnlockLabel);
 
-        _victoryEndlessBtn = AddButton(buttons, string.Empty, OnEnterEndlessPressed);
-        GothicUiTheme.ApplyCrimsonPrimaryButton(_victoryEndlessBtn);
-        _victoryCopyBtn = AddButton(buttons, string.Empty, OnCopyBuildSummaryPressed);
-        _victoryReplayBtn = AddButton(buttons, string.Empty, OnNewGamePressed);
+        rootVBox.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(0, 1),
+            Color = new Color(0.82f, 0.64f, 0.32f, 0.45f)
+        });
+
+        // ── Two-Column Body: Left Talent Lineage | Right Chronicle & Rolling Score ──
+        var splitBody = new HBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        splitBody.AddThemeConstantOverride("separation", 22);
+        rootVBox.AddChild(splitBody);
+
+        // LEFT COLUMN: Acquired Talent Lines (1 line per row with Theme Icon + Connector Bar + Calligraphic Numerals)
+        var leftPanel = new PanelContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            SizeFlagsStretchRatio = 1.28f
+        };
+        leftPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.032f, 0.018f, 0.028f, 0.90f),
+            new Color(0.56f, 0.42f, 0.22f, 0.65f),
+            borderWidth: 1,
+            cornerRadius: 6));
+        splitBody.AddChild(leftPanel);
+
+        var leftMargin = new MarginContainer();
+        leftMargin.AddThemeConstantOverride("margin_left", 18);
+        leftMargin.AddThemeConstantOverride("margin_right", 18);
+        leftMargin.AddThemeConstantOverride("margin_top", 14);
+        leftMargin.AddThemeConstantOverride("margin_bottom", 14);
+        leftPanel.AddChild(leftMargin);
+
+        var leftVBox = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        leftVBox.AddThemeConstantOverride("separation", 10);
+        leftMargin.AddChild(leftVBox);
+
+        _settlementTalentsHeader = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_settlementTalentsHeader, 17, GothicUiTheme.BurnishedGold);
+        leftVBox.AddChild(_settlementTalentsHeader);
+
+        var linesScroll = new ScrollContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+        };
+        leftVBox.AddChild(linesScroll);
+
+        _settlementLinesBox = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        _settlementLinesBox.AddThemeConstantOverride("separation", 8);
+        linesScroll.AddChild(_settlementLinesBox);
+
+        // RIGHT COLUMN: Animated Rolling Score Medallion + 2x4 Run Statistics Grid
+        var rightPanel = new PanelContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            SizeFlagsStretchRatio = 0.92f
+        };
+        rightPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.032f, 0.018f, 0.028f, 0.90f),
+            new Color(0.56f, 0.42f, 0.22f, 0.65f),
+            borderWidth: 1,
+            cornerRadius: 6));
+        splitBody.AddChild(rightPanel);
+
+        var rightMargin = new MarginContainer();
+        rightMargin.AddThemeConstantOverride("margin_left", 18);
+        rightMargin.AddThemeConstantOverride("margin_right", 18);
+        rightMargin.AddThemeConstantOverride("margin_top", 14);
+        rightMargin.AddThemeConstantOverride("margin_bottom", 14);
+        rightPanel.AddChild(rightMargin);
+
+        var rightVBox = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        rightVBox.AddThemeConstantOverride("separation", 12);
+        rightMargin.AddChild(rightVBox);
+
+        _settlementStatsHeader = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_settlementStatsHeader, 17, GothicUiTheme.BurnishedGold);
+        rightVBox.AddChild(_settlementStatsHeader);
+
+        // Hero Animated Rolling Score Pedestal
+        var scorePedestal = new PanelContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        scorePedestal.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.115f, 0.038f, 0.052f, 0.96f),
+            new Color(0.96f, 0.78f, 0.36f, 0.94f),
+            borderWidth: 2,
+            cornerRadius: 8,
+            shadowSize: 16,
+            shadowColor: new Color(0.75f, 0.48f, 0.12f, 0.28f)));
+        rightVBox.AddChild(scorePedestal);
+
+        var scorePad = new MarginContainer();
+        scorePad.AddThemeConstantOverride("margin_left", 16);
+        scorePad.AddThemeConstantOverride("margin_right", 16);
+        scorePad.AddThemeConstantOverride("margin_top", 10);
+        scorePad.AddThemeConstantOverride("margin_bottom", 10);
+        scorePedestal.AddChild(scorePad);
+
+        var scoreVBox = new VBoxContainer();
+        scoreVBox.AddThemeConstantOverride("separation", 2);
+        scorePad.AddChild(scoreVBox);
+
+        _settlementScoreCaption = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _settlementScoreCaption.AddThemeFontSizeOverride("font_size", 12);
+        _settlementScoreCaption.AddThemeColorOverride("font_color", new Color(0.86f, 0.76f, 0.56f));
+        scoreVBox.AddChild(_settlementScoreCaption);
+
+        _settlementScoreValue = new Label
+        {
+            Text = "0",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            PivotOffset = new Vector2(180, 26)
+        };
+        GothicUiTheme.StyleGildedTitle(_settlementScoreValue, 44, GothicUiTheme.BrightGold);
+        scoreVBox.AddChild(_settlementScoreValue);
+
+        // 2x4 Run Statistics Grid (Kills, Total Gold, Total XP, Final Level, Best Combo, Stage, Ascension, Talents)
+        _settlementStatsGrid = new GridContainer
+        {
+            Columns = 2,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        _settlementStatsGrid.AddThemeConstantOverride("h_separation", 10);
+        _settlementStatsGrid.AddThemeConstantOverride("v_separation", 10);
+        rightVBox.AddChild(_settlementStatsGrid);
+
+        // ── Footer Action Row (Return to Main Menu + Copy Report — NO Play Again!) ──
+        rootVBox.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(0, 1),
+            Color = new Color(0.82f, 0.64f, 0.32f, 0.40f)
+        });
+
+        var footerRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        footerRow.AddThemeConstantOverride("separation", 16);
+        rootVBox.AddChild(footerRow);
+
+        _settlementMenuBtn = new Button
+        {
+            CustomMinimumSize = new Vector2(260, 44)
+        };
+        GothicUiTheme.ApplyCrimsonPrimaryButton(_settlementMenuBtn);
+        _settlementMenuBtn.Pressed += () =>
+        {
+            Match3AudioManager.Play(Match3Sfx.PaperRustle, 0.96f);
+            OnReturnToMenuPressed();
+        };
+        footerRow.AddChild(_settlementMenuBtn);
+
+        _settlementCopyBtn = new Button
+        {
+            CustomMinimumSize = new Vector2(168, 44)
+        };
+        GothicUiTheme.ApplyGhostSecondaryButton(_settlementCopyBtn, new Color(0.90f, 0.76f, 0.46f));
+        _settlementCopyBtn.Pressed += OnCopyBuildSummaryPressed;
+        footerRow.AddChild(_settlementCopyBtn);
     }
+
+    private static Texture2D? LoadNumeralTexture(int tier)
+    {
+        if (tier < 1 || tier > 5)
+            return null;
+        if (_numeralTextures[tier] is not null && GodotObject.IsInstanceValid(_numeralTextures[tier]))
+            return _numeralTextures[tier];
+        _numeralTextures[tier] = GothicCharacterFactory.LoadSpriteTexture($"numeral_{tier}.png");
+        return _numeralTextures[tier];
+    }
+
+    private void RebuildSettlementContent(
+        Origo.Core.Abstractions.Entity.ISndEntity? battle,
+        int score,
+        int kills,
+        int stage,
+        int bestCombo,
+        int battleLevel,
+        bool isVictory)
+    {
+        var owned = battle is not null && battle.TryGetData(Match3Keys.AugmentsOwnedKey, out var ownedList) && !ownedList.Items.IsDefault
+            ? ownedList.Items
+            : [];
+        var ascension = battle is not null ? Match3Balance.ClampAscension(EntityDataReader.ReadInt(battle, Match3Keys.BattleAscension, 0)) : 0;
+        var totalGoldEarned = battle is not null
+            ? Math.Max(EntityDataReader.ReadInt(battle, Match3Keys.BattleGold, 0), EntityDataReader.ReadInt(battle, Match3Keys.BattleTotalGoldEarned, 0))
+            : 0;
+        var totalXpEarned = battle is not null
+            ? Math.Max(EntityDataReader.ReadInt(battle, Match3Keys.BattleXp, 0), EntityDataReader.ReadInt(battle, Match3Keys.BattleTotalXpEarned, 0))
+            : 0;
+
+        _ = BuildRunSummary(battle, score, kills, stage, owned.Length, bestCombo, isVictory);
+
+        var sysBb = _entry.Context.State.SystemBlackboard;
+        var orreryIntroPending = sysBb.TryGet<bool>(Match3Keys.SystemOrreryIntroPendingKey, out var oip) && oip;
+        var key = $"{_lang}|{isVictory}|{score}|{kills}|{stage}|{totalGoldEarned}|{totalXpEarned}|{battleLevel}|{bestCombo}|{ascension}|{owned.Length}|{orreryIntroPending}";
+        if (string.Equals(key, _renderedSettlementKey, StringComparison.Ordinal))
+            return;
+        _renderedSettlementKey = key;
+
+        _settlementTargetScore = Math.Max(0, score);
+        var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
+
+        // Theme colors for Victory (radiant burnished gold) vs Defeat (deep arterial crimson)
+        var titleCol = isVictory ? GothicUiTheme.BrightGold : new Color(0.96f, 0.34f, 0.36f);
+        GothicUiTheme.StyleGildedTitle(_settlementTitleLabel, 34, titleCol);
+        _settlementTitleLabel.Text = Match3Loc.Tr(_lang, isVictory ? "settlement.victory_title" : "settlement.defeat_title");
+        _settlementSubLabel.Text = Match3Loc.Tr(_lang, isVictory ? "settlement.victory_sub" : "settlement.defeat_sub");
+        _settlementTalentsHeader.Text = Match3Loc.FormatForPlatform(Match3Loc.Tr(_lang, "settlement.talents_header"));
+        _settlementStatsHeader.Text = Match3Loc.FormatForPlatform(Match3Loc.Tr(_lang, "settlement.stats_header"));
+        _settlementScoreCaption.Text = Match3Loc.Tr(_lang, "settlement.score_label");
+        _settlementMenuBtn.Text = Match3Loc.Tr(_lang, "settlement.return_menu");
+        if (_copyFeedbackTimer <= 0f)
+            _settlementCopyBtn.Text = Match3Loc.Tr(_lang, "summary.copy");
+
+        // Unlock callout pill on Victory
+        if (isVictory && orreryIntroPending)
+        {
+            _settlementUnlockPanel.Visible = true;
+            _settlementUnlockLabel.Text = Match3Loc.FormatForPlatform(Match3Loc.Tr(_lang, "settlement.unlocked_orrery"));
+        }
+        else if (isVictory && ascension < Match3Keys.MaxAscensionLevel)
+        {
+            _settlementUnlockPanel.Visible = true;
+            _settlementUnlockLabel.Text = Match3Loc.FormatForPlatform(string.Format(
+                CultureInfo.InvariantCulture,
+                Match3Loc.Tr(_lang, "settlement.unlocked_asc"),
+                ascension + 1));
+        }
+        else
+        {
+            _settlementUnlockPanel.Visible = false;
+        }
+
+        // ── LEFT COLUMN: One Tiered Talent Line Per Row with Calligraphic Numerals 1..5 ──
+        foreach (var child in _settlementLinesBox.GetChildren())
+            child.QueueFree();
+
+        var ownedSet = new HashSet<string>(owned, StringComparer.Ordinal);
+        var acquiredLines = new List<(string LineId, string ThemeId, string NameEn, string NameZh, int ReachedTier, int MaxTier)>();
+        foreach (var group in TalentCatalog.AllNodes.Where(static n => !n.IsStandalone).GroupBy(static n => n.LineId!, StringComparer.Ordinal))
+        {
+            var reached = 0;
+            TalentNodeDefinition? bestOwned = null;
+            TalentNodeDefinition? tier1 = null;
+            var maxTier = 0;
+            foreach (var node in group)
+            {
+                if (node.MaxTier > maxTier) maxTier = node.MaxTier;
+                if (node.Tier == 1) tier1 = node;
+                if (ownedSet.Contains(node.Id) && node.Tier > reached)
+                {
+                    reached = node.Tier;
+                    bestOwned = node;
+                }
+            }
+
+            if (reached > 0 && (bestOwned ?? tier1) is { } rep)
+                acquiredLines.Add((group.Key, rep.ThemeId, (tier1 ?? rep).NameEn, (tier1 ?? rep).NameZh, reached, Math.Max(1, maxTier)));
+        }
+
+        acquiredLines.Sort((a, b) =>
+        {
+            var cmp = b.ReachedTier.CompareTo(a.ReachedTier);
+            return cmp != 0 ? cmp : string.CompareOrdinal(a.LineId, b.LineId);
+        });
+
+        if (acquiredLines.Count == 0)
+        {
+            var emptyLbl = new Label
+            {
+                Text = Match3Loc.Tr(_lang, "settlement.no_talents"),
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            emptyLbl.AddThemeFontSizeOverride("font_size", 14);
+            emptyLbl.AddThemeColorOverride("font_color", new Color(0.62f, 0.56f, 0.50f));
+            _settlementLinesBox.AddChild(emptyLbl);
+        }
+        else
+        {
+            foreach (var (_, themeId, lineNameEn, lineNameZh, reached, maxTier) in acquiredLines)
+            {
+                var rowPanel = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                var maxed = reached >= maxTier;
+                rowPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+                    maxed ? new Color(0.118f, 0.068f, 0.044f, 0.94f) : new Color(0.062f, 0.036f, 0.048f, 0.90f),
+                    maxed ? new Color(0.94f, 0.76f, 0.34f, 0.90f) : new Color(0.52f, 0.38f, 0.24f, 0.65f),
+                    borderWidth: 1,
+                    cornerRadius: 6));
+                _settlementLinesBox.AddChild(rowPanel);
+
+                var rowMargin = new MarginContainer();
+                rowMargin.AddThemeConstantOverride("margin_left", 12);
+                rowMargin.AddThemeConstantOverride("margin_right", 14);
+                rowMargin.AddThemeConstantOverride("margin_top", 7);
+                rowMargin.AddThemeConstantOverride("margin_bottom", 7);
+                rowPanel.AddChild(rowMargin);
+
+                var hbox = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
+                hbox.AddThemeConstantOverride("separation", 10);
+                rowMargin.AddChild(hbox);
+
+                // Theme emblem icon
+                var emblemTex = GothicCharacterFactory.LoadSpriteTexture(ResolveThemeEmblemFile(themeId));
+                if (emblemTex is not null)
+                {
+                    var iconRect = new TextureRect
+                    {
+                        Texture = emblemTex,
+                        CustomMinimumSize = new Vector2(34, 34),
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
+                    };
+                    hbox.AddChild(iconRect);
+                }
+
+                // Line title + theme subtitle
+                var nameCol = new VBoxContainer
+                {
+                    CustomMinimumSize = new Vector2(142, 0),
+                    SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
+                };
+                nameCol.AddThemeConstantOverride("separation", 1);
+                hbox.AddChild(nameCol);
+
+                var lineNameLbl = new Label
+                {
+                    Text = isEn ? lineNameEn : lineNameZh,
+                    ClipText = true
+                };
+                lineNameLbl.AddThemeFontSizeOverride("font_size", 14);
+                lineNameLbl.AddThemeColorOverride("font_color", maxed ? GothicUiTheme.BrightGold : GothicUiTheme.ParchmentIvory);
+                nameCol.AddChild(lineNameLbl);
+
+                var theme = TalentCatalog.FindTheme(themeId);
+                if (theme is not null)
+                {
+                    var themeSubLbl = new Label
+                    {
+                        Text = isEn ? theme.NameEn : theme.NameZh,
+                        ClipText = true
+                    };
+                    themeSubLbl.AddThemeFontSizeOverride("font_size", 11);
+                    themeSubLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.60f, 0.50f));
+                    nameCol.AddChild(themeSubLbl);
+                }
+
+                // Horizontal connector bar linking calligraphic numeral PNGs (1..maxTier)
+                var chainRow = new HBoxContainer
+                {
+                    SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                    SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                    Alignment = BoxContainer.AlignmentMode.Begin
+                };
+                chainRow.AddThemeConstantOverride("separation", 0);
+                hbox.AddChild(chainRow);
+
+                var cappedMax = Math.Min(5, maxTier);
+                for (var t = 1; t <= cappedMax; t++)
+                {
+                    var acquired = t <= reached;
+                    if (t > 1)
+                    {
+                        var connector = new ColorRect
+                        {
+                            CustomMinimumSize = new Vector2(22, 3),
+                            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                            Color = acquired
+                                ? new Color(0.92f, 0.74f, 0.34f, 0.96f)
+                                : new Color(0.32f, 0.25f, 0.20f, 0.55f)
+                        };
+                        chainRow.AddChild(connector);
+                    }
+
+                    var badgeSocket = new PanelContainer
+                    {
+                        CustomMinimumSize = new Vector2(36, 36),
+                        SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
+                    };
+                    badgeSocket.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+                        acquired ? new Color(0.18f, 0.068f, 0.062f, 0.96f) : new Color(0.036f, 0.026f, 0.036f, 0.72f),
+                        acquired ? new Color(0.96f, 0.78f, 0.36f, 0.96f) : new Color(0.28f, 0.24f, 0.22f, 0.52f),
+                        borderWidth: acquired ? 2 : 1,
+                        cornerRadius: 6));
+                    chainRow.AddChild(badgeSocket);
+
+                    var numCenter = new CenterContainer();
+                    numCenter.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+                    badgeSocket.AddChild(numCenter);
+
+                    var numTex = LoadNumeralTexture(t);
+                    if (numTex is not null)
+                    {
+                        var numRect = new TextureRect
+                        {
+                            Texture = numTex,
+                            CustomMinimumSize = new Vector2(28, 28),
+                            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                            Modulate = acquired ? Colors.White : new Color(0.45f, 0.40f, 0.36f, 0.32f)
+                        };
+                        numCenter.AddChild(numRect);
+                    }
+                    else
+                    {
+                        var fallbackLbl = new Label { Text = t.ToString(CultureInfo.InvariantCulture) };
+                        fallbackLbl.AddThemeFontSizeOverride("font_size", 16);
+                        fallbackLbl.AddThemeColorOverride("font_color", acquired ? GothicUiTheme.BrightGold : new Color(0.45f, 0.42f, 0.40f));
+                        numCenter.AddChild(fallbackLbl);
+                    }
+                }
+            }
+        }
+
+        // Acquired standalone perks strip beneath the tiered lines
+        var standaloneNodes = new List<TalentNodeDefinition>();
+        foreach (var id in owned)
+        {
+            var node = TalentCatalog.FindNode(id);
+            if (node is not null && node.IsStandalone)
+                standaloneNodes.Add(node);
+        }
+
+        if (standaloneNodes.Count > 0)
+        {
+            _settlementLinesBox.AddChild(new ColorRect
+            {
+                CustomMinimumSize = new Vector2(0, 1),
+                Color = new Color(0.68f, 0.52f, 0.28f, 0.35f)
+            });
+
+            var perksTitle = new Label { Text = Match3Loc.Tr(_lang, "settlement.perks_header") };
+            perksTitle.AddThemeFontSizeOverride("font_size", 13);
+            perksTitle.AddThemeColorOverride("font_color", new Color(0.86f, 0.74f, 0.48f));
+            _settlementLinesBox.AddChild(perksTitle);
+
+            var perkFlow = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            perkFlow.AddThemeConstantOverride("h_separation", 6);
+            perkFlow.AddThemeConstantOverride("v_separation", 6);
+            _settlementLinesBox.AddChild(perkFlow);
+
+            foreach (var p in standaloneNodes)
+            {
+                var pill = new PanelContainer();
+                pill.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+                    new Color(0.085f, 0.052f, 0.072f, 0.92f),
+                    new Color(0.66f, 0.52f, 0.30f, 0.75f),
+                    borderWidth: 1,
+                    cornerRadius: 4));
+                var pm = new MarginContainer();
+                pm.AddThemeConstantOverride("margin_left", 8);
+                pm.AddThemeConstantOverride("margin_right", 8);
+                pm.AddThemeConstantOverride("margin_top", 3);
+                pm.AddThemeConstantOverride("margin_bottom", 3);
+                pill.AddChild(pm);
+
+                var lbl = new Label { Text = isEn ? p.NameEn : p.NameZh };
+                lbl.AddThemeFontSizeOverride("font_size", 12);
+                lbl.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
+                pm.AddChild(lbl);
+                perkFlow.AddChild(pill);
+            }
+        }
+
+        // ── RIGHT COLUMN: 2x4 Run Statistics Tiles ───────────────────────
+        foreach (var child in _settlementStatsGrid.GetChildren())
+            child.QueueFree();
+
+        var (chap, sub) = BattleRules.FormatStage(stage);
+        AddSettlementStatTile(_settlementStatsGrid, Match3Loc.Tr(_lang, "settlement.stat_kills"), kills.ToString("N0", CultureInfo.InvariantCulture), new Color(1.0f, 0.54f, 0.52f));
+        AddSettlementStatTile(_settlementStatsGrid, Match3Loc.Tr(_lang, "settlement.stat_gold"), $"{totalGoldEarned:N0}g", GothicUiTheme.BrightGold);
+        AddSettlementStatTile(_settlementStatsGrid, Match3Loc.Tr(_lang, "settlement.stat_xp"), $"{totalXpEarned:N0} XP", new Color(0.56f, 0.86f, 1.0f));
+        AddSettlementStatTile(_settlementStatsGrid, Match3Loc.Tr(_lang, "settlement.stat_level"), $"Lv.{battleLevel}", new Color(0.76f, 0.94f, 0.72f));
+        AddSettlementStatTile(_settlementStatsGrid, Match3Loc.Tr(_lang, "settlement.stat_combo"), $"x{bestCombo}", new Color(1.0f, 0.76f, 0.36f));
+        AddSettlementStatTile(_settlementStatsGrid, Match3Loc.Tr(_lang, "settlement.stat_stage"), $"{chap}-{sub}", GothicUiTheme.ParchmentIvory);
+        AddSettlementStatTile(_settlementStatsGrid, Match3Loc.Tr(_lang, "settlement.stat_ascension"), $"A{ascension}", ascension > 0 ? new Color(0.98f, 0.42f, 0.48f) : new Color(0.82f, 0.88f, 0.98f));
+        AddSettlementStatTile(_settlementStatsGrid, Match3Loc.Tr(_lang, "settlement.stat_talents"), owned.Length.ToString(CultureInfo.InvariantCulture), new Color(0.94f, 0.82f, 0.56f));
+    }
+
+    private static void AddSettlementStatTile(GridContainer grid, string caption, string value, Color valueColor)
+    {
+        var tile = new PanelContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        tile.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.062f, 0.036f, 0.048f, 0.94f),
+            new Color(0.48f, 0.36f, 0.22f, 0.68f),
+            borderWidth: 1,
+            cornerRadius: 6));
+        grid.AddChild(tile);
+
+        var pad = new MarginContainer();
+        pad.AddThemeConstantOverride("margin_left", 14);
+        pad.AddThemeConstantOverride("margin_right", 14);
+        pad.AddThemeConstantOverride("margin_top", 8);
+        pad.AddThemeConstantOverride("margin_bottom", 8);
+        tile.AddChild(pad);
+
+        var vbox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        vbox.AddThemeConstantOverride("separation", 2);
+        pad.AddChild(vbox);
+
+        var capLbl = new Label { Text = caption, HorizontalAlignment = HorizontalAlignment.Center };
+        capLbl.AddThemeFontSizeOverride("font_size", 12);
+        capLbl.AddThemeColorOverride("font_color", new Color(0.74f, 0.66f, 0.56f));
+        vbox.AddChild(capLbl);
+
+        var valLbl = new Label { Text = value, HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(valLbl, 21, valueColor);
+        vbox.AddChild(valLbl);
+    }
+
+    private void UpdateSettlementRollAnimation(float dt)
+    {
+        const float rollDuration = 1.55f;
+        _settlementAnimTime += dt;
+        var u = Math.Clamp(_settlementAnimTime / rollDuration, 0f, 1f);
+        var eased = 1f - MathF.Pow(1f - u, 3f);
+        var displayed = (int)MathF.Round(_settlementTargetScore * eased);
+        _settlementScoreValue.Text = displayed.ToString("N0", CultureInfo.InvariantCulture);
+
+        if (u < 1f && _settlementTargetScore > 0)
+        {
+            var tickStep = (int)(_settlementAnimTime / 0.085f);
+            if (tickStep > _settlementLastTickStep)
+            {
+                _settlementLastTickStep = tickStep;
+                Match3AudioManager.Play(Match3Sfx.XpPickup, 0.92f + u * 0.42f);
+            }
+            _settlementScoreValue.Scale = Vector2.One;
+        }
+        else if (!_settlementFinishChimePlayed)
+        {
+            _settlementFinishChimePlayed = true;
+            _settlementScoreValue.Text = _settlementTargetScore.ToString("N0", CultureInfo.InvariantCulture);
+            if (_settlementTargetScore > 0)
+                Match3AudioManager.Play(Match3Sfx.LevelUp, 1.05f);
+        }
+        else
+        {
+            var settleT = _settlementAnimTime - rollDuration;
+            var pop = settleT < 0.32f ? 1f + MathF.Sin(settleT / 0.32f * MathF.PI) * 0.08f : 1f;
+            _settlementScoreValue.Scale = Vector2.One * pop;
+        }
+    }
+
+    private static string ResolveThemeEmblemFile(string themeId) => themeId switch
+    {
+        "silver_order" => "ui_augment_crossbow.png",
+        "consecrated_pyre" => "ui_augment_storm.png",
+        "crimson_covenant" => "ui_augment_blade.png",
+        "tempest_judgement" => "ui_augment_storm.png",
+        "cathedral_bastion" => "ui_augment_frost.png",
+        "arcane_horology" => "ui_augment_longinus.png",
+        "gilded_market" => "ui_augment_chalice.png",
+        "tome_of_fate" => "ui_augment_chalice.png",
+        "hextech_haste" => "ui_augment_gear.png",
+        "relic_smithing" => "ui_augment_blade.png",
+        "plague_apotheca" => "ui_augment_chalice.png",
+        "spectral_choir" => "ui_augment_longinus.png",
+        _ => "ui_augment_gold.png"
+    };
 
     private void BuildOnboardingBanner(Control root)
     {
@@ -1576,8 +2136,7 @@ public partial class Match3Hud : CanvasLayer
             DisplayServer.ClipboardSet(_lastRunReportText);
         _copyFeedbackTimer = 1.6f;
         var copied = Match3Loc.Tr(_lang, "summary.copied");
-        _gameOverCopyBtn.Text = copied;
-        _victoryCopyBtn.Text = copied;
+        _settlementCopyBtn.Text = copied;
     }
 
     private void BuildPauseOverlay(Control root)
@@ -1693,17 +2252,10 @@ public partial class Match3Hud : CanvasLayer
         _draftSubtitleLabel.Text = Match3Loc.Tr(_lang, "draft.subtitle");
         _shopTitleLabel.Text = Match3Loc.Tr(_lang, "shop.title");
         _shopNextBtn.Text = Match3Loc.Tr(_lang, "shop.next_stage");
-        _gameOverTitleLabel.Text = Match3Loc.Tr(_lang, "gameover.title");
-        _gameOverSubLabel.Text = Match3Loc.Tr(_lang, "gameover.sub");
-        _gameOverRetryBtn.Text = Match3Loc.Tr(_lang, "gameover.retry");
-        _gameOverLoadBtn.Text = Match3Loc.Tr(_lang, "gameover.load");
-        _gameOverCopyBtn.Text = Match3Loc.Tr(_lang, "summary.copy");
-        _victoryCopyBtn.Text = Match3Loc.Tr(_lang, "summary.copy");
+        _settlementMenuBtn.Text = Match3Loc.Tr(_lang, "settlement.return_menu");
+        _settlementCopyBtn.Text = Match3Loc.Tr(_lang, "summary.copy");
         _onboardingDismissBtn.Text = Match3Loc.Tr(_lang, "onboard.dismiss");
-        _victoryTitleLabel.Text = Match3Loc.Tr(_lang, "victory.title");
-        _victorySubLabel.Text = Match3Loc.Tr(_lang, "victory.sub");
-        _victoryEndlessBtn.Text = Match3Loc.Tr(_lang, "victory.endless");
-        _victoryReplayBtn.Text = Match3Loc.Tr(_lang, "victory.replay");
+        _renderedSettlementKey = string.Empty;
     }
 
     private void UpdateStatsAndModals()
@@ -1733,8 +2285,8 @@ public partial class Match3Hud : CanvasLayer
             _shopOverlay.Visible = false;
             _prepOverlay.Visible = false;
             _draftOverlay.Visible = false;
-            _gameOverOverlay.Visible = false;
-            _victoryOverlay.Visible = false;
+            _settlementOverlay.Visible = false;
+            _settlementWasOpen = false;
             _pauseOverlay.Visible = false;
             return;
         }
@@ -1964,8 +2516,7 @@ public partial class Match3Hud : CanvasLayer
             if (_copyFeedbackTimer <= 0f)
             {
                 var copyLabel = Match3Loc.Tr(_lang, "summary.copy");
-                _gameOverCopyBtn.Text = copyLabel;
-                _victoryCopyBtn.Text = copyLabel;
+                _settlementCopyBtn.Text = copyLabel;
             }
         }
 
@@ -1993,15 +2544,24 @@ public partial class Match3Hud : CanvasLayer
             _onboardingLabel.Text = Match3Loc.Tr(_lang, tipKey);
         }
 
-        _gameOverOverlay.Visible = gameOver;
-        _victoryOverlay.Visible = !gameOver && victory;
-        if (gameOver || victory)
+        var showSettlement = gameOver || victory;
+        _settlementOverlay.Visible = showSettlement;
+        if (showSettlement)
         {
-            var summary = BuildRunSummary(battle, score, kills, stage, ownedCount, bestCombo, victory && !gameOver);
-            if (gameOver)
-                _gameOverSummaryLabel.Text = summary;
-            else
-                _victorySummaryLabel.Text = summary;
+            if (!_settlementWasOpen)
+            {
+                _settlementWasOpen = true;
+                _settlementAnimTime = 0f;
+                _settlementLastTickStep = -1;
+                _settlementFinishChimePlayed = false;
+                _renderedSettlementKey = string.Empty;
+            }
+            RebuildSettlementContent(battle, score, kills, stage, bestCombo, battleLevel, victory && !gameOver);
+            UpdateSettlementRollAnimation((float)GetProcessDeltaTime());
+        }
+        else
+        {
+            _settlementWasOpen = false;
         }
 
         // ── Adaptive BGM Mood ─────────────────────────────────────────

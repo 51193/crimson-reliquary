@@ -6,6 +6,8 @@ using System.Text.Json;
 using CrimsonReliquary.Logic;
 using CrimsonReliquary.Logic.Strategies;
 using Godot;
+using Origo.Core;
+using Origo.Core.Abstractions.Entity;
 
 namespace CrimsonReliquary;
 
@@ -127,6 +129,16 @@ public partial class DebugShowcaseController : CanvasLayer
         };
         GothicUiTheme.StyleGildedTitle(title, 20, GothicUiTheme.BrightGold);
         header.AddChild(title);
+
+        var previewSettlementBtn = new Button { Text = "Preview Settlement", CustomMinimumSize = new Vector2(150, 30) };
+        GothicUiTheme.ApplyGhostSecondaryButton(previewSettlementBtn, GothicUiTheme.BrightGold);
+        previewSettlementBtn.Pressed += PreviewSettlementScreen;
+        header.AddChild(previewSettlementBtn);
+
+        var previewRiftBtn = new Button { Text = "Orrery Rift FX", CustomMinimumSize = new Vector2(124, 30) };
+        GothicUiTheme.ApplyGhostSecondaryButton(previewRiftBtn, new Color(0.98f, 0.56f, 0.62f));
+        previewRiftBtn.Pressed += PreviewOrreryRiftCinematic;
+        header.AddChild(previewRiftBtn);
 
         _langToggleBtn = new Button { Text = "Lang: EN / 中文", CustomMinimumSize = new Vector2(130, 30) };
         GothicUiTheme.ApplyGhostSecondaryButton(_langToggleBtn, GothicUiTheme.BrightGold);
@@ -585,6 +597,51 @@ public partial class DebugShowcaseController : CanvasLayer
 
         rtb.Text = sb.ToString();
         return rtb;
+    }
+
+    private void PreviewSettlementScreen()
+    {
+        var session = _entry.Runtime.SessionManager.ForegroundSession;
+        var board = session?.FindByName(Match3Keys.BoardEntityName);
+        var hud = session?.FindByName(Match3Keys.HudEntityName);
+        var battle = session?.FindByName(Match3Keys.BattleEntityName);
+        if (board is null || battle is null)
+            return;
+
+        battle.SetData(Match3Keys.BattleStarted, true);
+        battle.SetData(Match3Keys.BattleGameOver, false);
+        battle.SetData(Match3Keys.BattleVictory, true);
+        battle.SetData(Match3Keys.BattleStage, Match3Keys.BattleCampaignMaxStage);
+        battle.SetData(Match3Keys.BattleKills, 742);
+        battle.SetData(Match3Keys.BattleTotalGoldEarned, 824);
+        battle.SetData(Match3Keys.BattleGold, 168);
+        battle.SetData(Match3Keys.BattleTotalXpEarned, 3480);
+        battle.SetData(Match3Keys.BattleLevel, 14);
+        battle.SetData(Match3Keys.BattleAscension, 0);
+        battle.SetData(Match3Keys.AugmentsOwnedKey, new StringIdList([
+            "t_cb_1", "t_cb_2", "t_cb_3", "t_cb_4", "t_cb_5",
+            "t_cs_1", "t_cs_2", "t_cs_3", "t_cs_4",
+            "t_vg_1", "t_vg_2", "t_vg_3",
+            "t_ag_1", "t_ag_2",
+            "t_lg_1",
+            "p_so_quiver", "p_gm_topaz", "p_cc_crit"
+        ]));
+        board.SetData(Match3Keys.BoardScore, 48650);
+        board.SetData(Match3Keys.BoardBestCombo, 11);
+        hud?.SetData(Match3Keys.HudObservedScore, 48650);
+        hud?.SetData(Match3Keys.HudBestCombo, 11);
+        _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemHighestClearedAscensionKey, 0);
+        _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemOrreryIntroPendingKey, true);
+        SetOpen(false);
+    }
+
+    private void PreviewOrreryRiftCinematic()
+    {
+        var session = _entry.Runtime.SessionManager.ForegroundSession;
+        var battle = session?.FindByName(Match3Keys.BattleEntityName);
+        battle?.InvokeStrategy(Match3Keys.BattleReturnMenuActive);
+        DiegeticMainMenuController.DebugTriggerOrreryIntro = true;
+        SetOpen(false);
     }
 
     private static void AddDebugAction(Container parent, string text, Action onPressed)
