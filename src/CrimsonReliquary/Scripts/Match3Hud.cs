@@ -1769,7 +1769,12 @@ public partial class Match3Hud : CanvasLayer
             }
 
             if (reached > 0 && (bestOwned ?? tier1) is { } rep)
-                acquiredLines.Add((group.Key, rep.ThemeId, (tier1 ?? rep).NameEn, (tier1 ?? rep).NameZh, reached, Math.Max(1, maxTier)));
+            {
+                var baseNode = tier1 ?? rep;
+                var cleanEn = TrimTrailingRomanOne(baseNode.NameEn);
+                var cleanZh = TrimTrailingRomanOne(baseNode.NameZh);
+                acquiredLines.Add((group.Key, rep.ThemeId, cleanEn, cleanZh, reached, Math.Max(1, maxTier)));
+            }
         }
 
         acquiredLines.Sort((a, b) =>
@@ -2058,6 +2063,13 @@ public partial class Match3Hud : CanvasLayer
             var pop = settleT < 0.32f ? 1f + MathF.Sin(settleT / 0.32f * MathF.PI) * 0.08f : 1f;
             _settlementScoreValue.Scale = Vector2.One * pop;
         }
+    }
+
+    private static string TrimTrailingRomanOne(string name)
+    {
+        if (name.EndsWith(" I", StringComparison.Ordinal))
+            return name[..^2].TrimEnd();
+        return name;
     }
 
     private static string ResolveThemeEmblemFile(string themeId) => themeId switch

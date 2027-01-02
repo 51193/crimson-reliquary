@@ -1732,99 +1732,125 @@ public partial class DiegeticMainMenuController : Node
         };
         _rig.Root.AddChild(_blackHoleRig);
 
-        // Pitch-black obsidian singularity sphere
-        var coreMat = new StandardMaterial3D
+        // Cinema-grade WebGL2-safe procedural Black-Hole Gravitational Vortex billboard shader
+        // (pitch-black event horizon, razor-sharp ember-gold photon ring, swirling obsidian-crimson spiral wisps, zero neon pink!)
+        var vortexShader = new Shader
         {
-            AlbedoColor = new Color(0.01f, 0.004f, 0.018f),
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            RimEnabled = true,
-            Rim = 0.85f,
-            RimTint = 0.9f
-        };
-        var core = new MeshInstance3D
-        {
-            Mesh = new SphereMesh { Radius = 0.82f, Height = 1.64f, RadialSegments = 24, Rings = 12 },
-            MaterialOverride = coreMat
-        };
-        _blackHoleRig.AddChild(core);
+            Code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 
-        // Outer swirling crimson-violet accretion halo
-        _blackHoleOuterRing = new Node3D { Name = "AccretionOuter" };
+uniform float u_time = 0.0;
+uniform float u_intensity = 1.0;
+
+void vertex() {
+    // Spherical billboard facing the study camera cleanly so the vortex never clips into flat plastic geometry
+    MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
+        INV_VIEW_MATRIX[0],
+        INV_VIEW_MATRIX[1],
+        INV_VIEW_MATRIX[2],
+        MODEL_MATRIX[3]);
+    MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(
+        vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
+        vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0),
+        vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0),
+        vec4(0.0, 0.0, 0.0, 1.0));
+}
+
+void fragment() {
+    vec2 p = UV * 2.0 - 1.0;
+    float r = length(p);
+    float ang = atan(p.y, p.x);
+
+    // Pitch-black obsidian singularity core (r < 0.27)
+    float core_mask = 1.0 - smoothstep(0.24, 0.30, r);
+
+    // Razor-sharp molten antique-gold gravitational lensing photon ring hugging the event horizon
+    float photon_ring = exp(-pow((r - 0.305) / 0.032, 2.0));
+
+    // Logarithmic spiral accretion filaments swirling inward toward the void
+    float swirl1 = ang * 3.0 + 7.5 * log(max(r, 0.06)) - u_time * 4.4;
+    float swirl2 = ang * 5.0 + 10.5 * log(max(r, 0.06)) - u_time * 6.2;
+    float wisp = 0.55 + 0.45 * sin(swirl1 + 0.6 * cos(swirl2));
+    float fine = 0.50 + 0.50 * cos(swirl2 - u_time * 1.8);
+    float spiral = pow(clamp(wisp * 0.72 + fine * 0.28, 0.0, 1.0), 1.65);
+
+    // Soft feathered outer vortex falloff (zero hard geometric ring edges!)
+    float disk_env = smoothstep(0.25, 0.36, r) * (1.0 - smoothstep(0.42, 0.96, r));
+    float dark_aura = (1.0 - smoothstep(0.28, 0.88, r)) * 0.82;
+
+    // Gothic palette: obsidian void -> deep oxblood crimson -> burnished molten gold
+    vec3 deep_crimson = vec3(0.44, 0.035, 0.065);
+    vec3 ember_red = vec3(0.78, 0.14, 0.08);
+    vec3 molten_gold = vec3(1.0, 0.76, 0.32);
+
+    vec3 disk_col = mix(deep_crimson, ember_red, spiral);
+    disk_col = mix(disk_col, molten_gold, pow(spiral, 3.0) * smoothstep(0.72, 0.32, r) * 0.85);
+    vec3 ring_col = mix(ember_red, molten_gold, 0.72) * photon_ring * 1.65;
+
+    vec3 final_col = disk_col * disk_env * (0.45 + 1.15 * spiral) + ring_col;
+    final_col = mix(final_col, vec3(0.012, 0.004, 0.018), core_mask);
+
+    float alpha = clamp(max(core_mask * 0.98, max(dark_aura * 0.75, disk_env * (0.42 + 0.58 * spiral) + photon_ring * 0.92)), 0.0, 1.0);
+    alpha *= (1.0 - smoothstep(0.86, 0.99, r)) * clamp(u_intensity, 0.0, 1.0);
+
+    ALBEDO = final_col;
+    ALPHA = alpha;
+}
+"""
+        };
+        var vortexMat = new ShaderMaterial { Shader = vortexShader };
+        vortexMat.SetShaderParameter("u_time", 0f);
+        vortexMat.SetShaderParameter("u_intensity", 1f);
+
+        _blackHoleOuterRing = new MeshInstance3D
+        {
+            Name = "VoidVortexDisc",
+            Mesh = new QuadMesh { Size = new Vector2(4.4f, 4.4f) },
+            MaterialOverride = vortexMat
+        };
         _blackHoleRig.AddChild(_blackHoleOuterRing);
-        var outerMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.95f, 0.16f, 0.34f, 0.92f),
-            EmissionEnabled = true,
-            Emission = new Color(1.0f, 0.22f, 0.42f),
-            EmissionEnergyMultiplier = 3.2f,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled
-        };
-        var outerTorus = new MeshInstance3D
-        {
-            Mesh = new TorusMesh { InnerRadius = 0.92f, OuterRadius = 1.52f, Rings = 28, RingSegments = 12 },
-            MaterialOverride = outerMat,
-            RotationDegrees = new Vector3(72f, 15f, 0f)
-        };
-        _blackHoleOuterRing.AddChild(outerTorus);
 
-        // Inner counter-rotating bright gold-magenta photon ring + orbiting sparks
-        _blackHoleInnerRing = new Node3D { Name = "AccretionInner" };
+        // Delicate orbiting molten-gold ember sparks spiralling into the event horizon
+        _blackHoleInnerRing = new Node3D { Name = "OrbitingEmbers" };
         _blackHoleRig.AddChild(_blackHoleInnerRing);
-        var innerMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(1.0f, 0.78f, 0.34f, 0.95f),
-            EmissionEnabled = true,
-            Emission = new Color(1.0f, 0.82f, 0.42f),
-            EmissionEnergyMultiplier = 3.8f,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-        };
-        var innerTorus = new MeshInstance3D
-        {
-            Mesh = new TorusMesh { InnerRadius = 0.78f, OuterRadius = 1.02f, Rings = 24, RingSegments = 10 },
-            MaterialOverride = innerMat,
-            RotationDegrees = new Vector3(58f, -24f, 0f)
-        };
-        _blackHoleInnerRing.AddChild(innerTorus);
-
         var sparkMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(1.0f, 0.88f, 0.56f),
+            AlbedoColor = new Color(1.0f, 0.82f, 0.42f, 0.90f),
             EmissionEnabled = true,
-            Emission = new Color(1.0f, 0.72f, 0.34f),
-            EmissionEnergyMultiplier = 4.0f,
+            Emission = new Color(0.95f, 0.62f, 0.22f),
+            EmissionEnergyMultiplier = 2.4f,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
         };
-        var sparkMesh = new SphereMesh { Radius = 0.085f, Height = 0.17f, RadialSegments = 8, Rings = 6 };
-        for (var i = 0; i < 12; i++)
+        var sparkMesh = new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 8, Rings = 6 };
+        for (var i = 0; i < 14; i++)
         {
-            var ang = i * MathF.Tau / 12f;
-            var r = 1.15f + (i % 3) * 0.28f;
+            var ang = i * MathF.Tau / 14f;
+            var r = 0.72f + (i % 4) * 0.26f;
             var spark = new MeshInstance3D
             {
                 Mesh = sparkMesh,
                 MaterialOverride = sparkMat,
-                Position = new Vector3(MathF.Cos(ang) * r, MathF.Sin(ang) * r * 0.55f, MathF.Sin(ang * 2f) * 0.32f)
+                Position = new Vector3(MathF.Cos(ang) * r, MathF.Sin(ang) * r * 0.52f, MathF.Sin(ang * 2f) * 0.28f)
             };
             _blackHoleInnerRing.AddChild(spark);
         }
 
-        // Desk-surface golden shockwave ring expanding when the Orrery lands
+        // Desk-surface burnished-gold shockwave ring expanding when the Orrery lands
         _landingShockwaveMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(1.0f, 0.82f, 0.36f, 0f),
+            AlbedoColor = new Color(0.96f, 0.74f, 0.30f, 0f),
             EmissionEnabled = true,
-            Emission = new Color(1.0f, 0.78f, 0.32f),
-            EmissionEnergyMultiplier = 3.2f,
+            Emission = new Color(0.95f, 0.68f, 0.26f),
+            EmissionEnergyMultiplier = 2.2f,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
         };
         _landingShockwave = new MeshInstance3D
         {
             Name = "OrreryLandingShockwave",
-            Mesh = new TorusMesh { InnerRadius = 0.78f, OuterRadius = 0.96f, Rings = 28, RingSegments = 8 },
+            Mesh = new TorusMesh { InnerRadius = 0.86f, OuterRadius = 0.94f, Rings = 32, RingSegments = 8 },
             MaterialOverride = _landingShockwaveMat,
             Position = diffBase + new Vector3(0f, 0f, 0.14f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
@@ -1907,10 +1933,14 @@ public partial class DiegeticMainMenuController : Node
 
             _blackHoleRig.Visible = scale > 0.015f;
             _blackHoleRig.Scale = Vector3.One * MathF.Max(0.01f, scale);
-            if (_blackHoleOuterRing is not null && GodotObject.IsInstanceValid(_blackHoleOuterRing))
-                _blackHoleOuterRing.RotateZ(dt * 4.8f);
+            if (_blackHoleOuterRing is MeshInstance3D vortexQuad && GodotObject.IsInstanceValid(vortexQuad) &&
+                vortexQuad.MaterialOverride is ShaderMaterial vMat)
+            {
+                vMat.SetShaderParameter("u_time", t);
+                vMat.SetShaderParameter("u_intensity", Math.Clamp(scale / 1.15f, 0f, 1f));
+            }
             if (_blackHoleInnerRing is not null && GodotObject.IsInstanceValid(_blackHoleInnerRing))
-                _blackHoleInnerRing.RotateZ(-dt * 7.6f);
+                _blackHoleInnerRing.RotateZ(-dt * 5.8f);
         }
 
         if (_landingShockwave is not null && GodotObject.IsInstanceValid(_landingShockwave) && _landingShockwaveMat is not null)
