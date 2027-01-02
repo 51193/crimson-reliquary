@@ -72,3 +72,33 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  deploy-itch:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download WebAssembly artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: crimson-reliquary-web
+          path: dist
+
+      - name: Install itch.io butler CLI
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d "$HOME/.local/bin"
+          chmod +x "$HOME/.local/bin/butler"
+          "$HOME/.local/bin/butler" -V
+
+      - name: Push HTML5 WebAssembly build to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          if [[ -z "$BUTLER_API_KEY" ]]; then
+            echo "BUTLER_API_KEY secret is not configured; skipping itch.io push."
+            exit 0
+          fi
+          SHORT_SHA="${GITHUB_SHA::7}"
+          "$HOME/.local/bin/butler" push dist/crimson-reliquary-web.zip cxiiiiii/crimson-reliquary:html5 --userversion "0.2.${GITHUB_RUN_NUMBER}-${SHORT_SHA}"
+          "$HOME/.local/bin/butler" status cxiiiiii/crimson-reliquary:html5
