@@ -42,13 +42,12 @@ public partial class Match3Entry : OrigoDefaultEntry
 
         AddChild(new Match3TelemetryRecorder());
         AddChild(new Match3AudioManager());
-        var inputController = new Match3InputController(this);
-        AddChild(inputController);
+        AddChild(new Match3InputController(this));
         AddChild(new Match3EffectsController(this));
-        AddChild(new DiegeticMainMenuController(this, inputController));
+        AddChild(new DiegeticMainMenuController(this));
         AddChild(new BattleArenaRenderer(this));
         AddChild(new ShopBox3DRenderer(this));
-        AddChild(new Match3Hud(this, inputController));
+        AddChild(new Match3Hud(this));
 
         if (string.Equals(OS.GetEnvironment("CRIMSON_RELIQUARY_SMOKE"), "1", StringComparison.Ordinal))
             AddChild(new Match3SmokeRunner(this));

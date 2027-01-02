@@ -15,16 +15,14 @@ namespace CrimsonReliquary;
 /// <summary>
 ///     Bilingual (ZH/EN) gameplay HUD and 3D-backed Main Menu overlay.
 ///     Persists language preference in Origo's <c>SystemBlackboard</c>, drives
-///     the Hextech 3-choose-1 augment draft modal, active skill bar (Q/W/E),
-///     compact Save/Load controls, and Game Over screen.
+///     the Hextech 3-choose-1 augment draft modal, compact Save/Load controls,
+///     and Victory/Defeat Settlement Screen.
 /// </summary>
 public partial class Match3Hud : CanvasLayer
 {
     private static readonly string[] _manualSlots = ["slot_1", "slot_2", "slot_3"];
-    private static readonly string[] _skillHotkeys = ["Q", "W", "E"];
 
     private readonly Match3Entry _entry;
-    private readonly Match3InputController _input;
 
     private Control _hudRoot = null!;
     private Control _inGameGroup = null!;
@@ -32,8 +30,6 @@ public partial class Match3Hud : CanvasLayer
     private Label _xpLevelLabel = null!;
     private ProgressBar _xpProgressBar = null!;
     private Label _xpValueLabel = null!;
-    private PanelContainer _targetingPanel = null!;
-    private Label _targetingBanner = null!;
     private Button _newRunBtn = null!;
     private Button _autoSaveBtn = null!;
     private Button _slotsToggleBtn = null!;
@@ -71,8 +67,6 @@ public partial class Match3Hud : CanvasLayer
     private Control _slotsDivider = null!;
     private VBoxContainer _slotsBox = null!;
     private bool _slotsExpanded;
-    private PanelContainer _skillBarPanel = null!;
-    private HBoxContainer _skillBarBox = null!;
 
     // Augment Draft modal (with per-slot independent rerolls)
     private ColorRect _draftOverlay = null!;
@@ -162,16 +156,13 @@ public partial class Match3Hud : CanvasLayer
         int RerollCost,
         int FreeRerolls,
         StageRewardSummary? Reward);
-    private string _renderedSkillsKey = string.Empty;
     private bool _closingShopBox;
 
-    /// <summary>Creates the HUD bound to <paramref name="entry" /> and <paramref name="input" />.</summary>
-    public Match3Hud(Match3Entry entry, Match3InputController input)
+    /// <summary>Creates the HUD bound to <paramref name="entry" />.</summary>
+    public Match3Hud(Match3Entry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        ArgumentNullException.ThrowIfNull(input);
         _entry = entry;
-        _input = input;
     }
 
     /// <inheritdoc />
@@ -199,8 +190,6 @@ public partial class Match3Hud : CanvasLayer
 
         BuildTopBar(_inGameGroup);
         BuildSavePanel(_inGameGroup);
-        BuildActiveSkillBar(_inGameGroup);
-        BuildTargetingBanner(_inGameGroup);
         BuildBossRitualBanner(_inGameGroup);
         BuildToastAndComboCallout(_inGameGroup);
         BuildShopOverlay(_hudRoot);
@@ -255,7 +244,6 @@ public partial class Match3Hud : CanvasLayer
             _lang = nextLang;
             _renderedDraftKey = null;
             _renderedShopKey = null;
-            _renderedSkillsKey = string.Empty;
             if (_newRunBtn is not null)
             {
                 ApplyLocalizedStaticLabels();
@@ -454,80 +442,6 @@ public partial class Match3Hud : CanvasLayer
             OnToggleFullscreenPressed();
             GetViewport().SetInputAsHandled();
         }
-    }
-
-    private void BuildActiveSkillBar(Control root)
-    {
-        _skillBarPanel = new PanelContainer
-        {
-            Visible = false,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-            GrowHorizontal = Control.GrowDirection.End,
-            GrowVertical = Control.GrowDirection.Begin
-        };
-        _skillBarPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
-        _skillBarPanel.OffsetLeft = 18;
-        _skillBarPanel.OffsetTop = -50;
-        _skillBarPanel.OffsetRight = 18;
-        _skillBarPanel.OffsetBottom = -10;
-        _skillBarPanel.CustomMinimumSize = new Vector2(0, 40);
-        _skillBarPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.052f, 0.048f, 0.082f, 0.88f),
-            GothicUiTheme.AntiqueBronze,
-            borderWidth: 2,
-            cornerRadius: 4,
-            shadowSize: 10));
-        root.AddChild(_skillBarPanel);
-
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 12);
-        margin.AddThemeConstantOverride("margin_right", 12);
-        margin.AddThemeConstantOverride("margin_top", 5);
-        margin.AddThemeConstantOverride("margin_bottom", 5);
-        _skillBarPanel.AddChild(margin);
-
-        _skillBarBox = new HBoxContainer();
-        _skillBarBox.AddThemeConstantOverride("separation", 8);
-        margin.AddChild(_skillBarBox);
-    }
-
-    private void BuildTargetingBanner(Control root)
-    {
-        _targetingPanel = new PanelContainer
-        {
-            Visible = false,
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-        _targetingPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
-        _targetingPanel.OffsetLeft = 20;
-        _targetingPanel.OffsetRight = 680;
-        _targetingPanel.OffsetTop = -62;
-        _targetingPanel.OffsetBottom = -14;
-        _targetingPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.05f, 0.14f, 0.22f, 0.94f),
-            new Color(0.42f, 0.92f, 1.0f),
-            borderWidth: 2,
-            cornerRadius: 3,
-            shadowSize: 10,
-            shadowColor: new Color(0.20f, 0.65f, 0.95f, 0.35f)));
-        root.AddChild(_targetingPanel);
-
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 14);
-        margin.AddThemeConstantOverride("margin_right", 14);
-        margin.AddThemeConstantOverride("margin_top", 6);
-        margin.AddThemeConstantOverride("margin_bottom", 6);
-        _targetingPanel.AddChild(margin);
-
-        _targetingBanner = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-        _targetingBanner.AddThemeFontSizeOverride("font_size", 17);
-        _targetingBanner.AddThemeColorOverride("font_color", new Color(0.75f, 0.97f, 1.0f));
-        margin.AddChild(_targetingBanner);
     }
 
     private void BuildShopOverlay(Control root)
@@ -2252,20 +2166,6 @@ public partial class Match3Hud : CanvasLayer
             _renderedPrepKey = string.Empty;
         }
 
-        if (_input.PendingTargetSkillId is { } targetingId && AugmentCatalog.Find(targetingId) is { } targetDef)
-        {
-            var (locName, _, _) = Match3Loc.TrAugment(_lang, targetDef);
-            _targetingPanel.Visible = true;
-            _targetingBanner.Text = string.Format(
-                CultureInfo.InvariantCulture,
-                Match3Loc.Tr(_lang, "hud.aim_banner"),
-                locName);
-        }
-        else
-        {
-            _targetingPanel.Visible = false;
-        }
-
         // Hextech Augment Draft (deferred until the zero-black-screen cloth-lift & camera-rise settles!)
         var pendingModel = battle is not null && battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var rawPending)
             ? rawPending
@@ -2333,19 +2233,6 @@ public partial class Match3Hud : CanvasLayer
         else
         {
             _renderedShopKey = null;
-        }
-
-        var skillsJson = EntityDataReader.ReadString(battle, Match3Keys.AugmentsActiveSkillsJson) ?? "[]";
-        var skills = AugmentCatalog.DeserializeActiveSkills(skillsJson);
-        var autoCast = battle is null
-            || !battle.ContainsData(Match3Keys.BattleAutoCastSkills)
-            || EntityDataReader.ReadBool(battle, Match3Keys.BattleAutoCastSkills);
-        var skillRenderKey = $"{_lang}|{autoCast}|" + string.Join("|", skills.Select(s =>
-            $"{s.SkillId}:{MathF.Round(s.CooldownRemaining, 1).ToString(CultureInfo.InvariantCulture)}")) + $"|{_input.PendingTargetSkillId}";
-        if (!string.Equals(skillRenderKey, _renderedSkillsKey, StringComparison.Ordinal))
-        {
-            _renderedSkillsKey = skillRenderKey;
-            RebuildActiveSkillBar(skills, autoCast);
         }
 
         if (_copyFeedbackTimer > 0f)
@@ -2841,64 +2728,6 @@ public partial class Match3Hud : CanvasLayer
         _shopRerollBtn.Disabled = freeRerolls <= 0 && gold < rerollCost;
     }
 
-    private void RebuildActiveSkillBar(List<ActiveSkillSlotState> skills, bool autoCast)
-    {
-        foreach (var child in _skillBarBox.GetChildren())
-            child.QueueFree();
-
-        if (skills.Count == 0)
-        {
-            _skillBarPanel.Visible = false;
-            return;
-        }
-
-        _skillBarPanel.Visible = true;
-        _skillBarPanel.OffsetTop = -76;
-
-        // Mouse-only Auto-Cast toggle right on the skill bar (ON by default; Right-Click board also instant-casts!)
-        var autoBtn = new Button
-        {
-            Text = Match3Loc.Tr(_lang, autoCast ? "hud.autocast_on" : "hud.autocast_off"),
-            CustomMinimumSize = new Vector2(92, 54)
-        };
-        if (autoCast)
-            GothicUiTheme.ApplyCrimsonPrimaryButton(autoBtn);
-        autoBtn.Pressed += OnToggleAutoCastPressed;
-        _skillBarBox.AddChild(autoBtn);
-
-        for (var i = 0; i < skills.Count && i < _skillHotkeys.Length; i++)
-        {
-            var slot = skills[i];
-            var def = AugmentCatalog.Find(slot.SkillId);
-            var rawName = def is not null ? Match3Loc.TrAugment(_lang, def).Name : slot.SkillId;
-            var shortName = rawName
-                .Replace("[ACTIVE] ", string.Empty, StringComparison.Ordinal)
-                .Replace("【主动】", string.Empty, StringComparison.Ordinal);
-
-            var ready = slot.CooldownRemaining <= 0.05f;
-            var aiming = string.Equals(_input.PendingTargetSkillId, slot.SkillId, StringComparison.Ordinal);
-
-            var text = aiming
-                ? $"[{_skillHotkeys[i]}] {Match3Loc.Tr(_lang, "hud.aiming")}"
-                : (ready
-                    ? $"[{_skillHotkeys[i]}] {shortName}\n{Match3Loc.Tr(_lang, "hud.ready")}"
-                    : $"[{_skillHotkeys[i]}] {shortName}\n{slot.CooldownRemaining:F1}s");
-
-            var btn = new Button
-            {
-                Text = text,
-                Disabled = !ready,
-                CustomMinimumSize = new Vector2(176, 54),
-                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
-            };
-            GothicUiTheme.ApplySkillSlotButton(btn, ready, aiming);
-
-            var capturedIdx = i;
-            btn.Pressed += () => _input.TriggerSkillSlot(capturedIdx);
-            _skillBarBox.AddChild(btn);
-        }
-    }
-
     private void RefreshSlotList()
     {
         foreach (var child in _slotsBox.GetChildren())
@@ -2949,24 +2778,15 @@ public partial class Match3Hud : CanvasLayer
         battle?.InvokeStrategy(Match3Keys.BattleEnterEndlessActive);
     }
 
-    private void OnToggleAutoCastPressed()
-    {
-        Match3AudioManager.Play(Match3Sfx.UiClick);
-        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
-        battle?.InvokeStrategy(Match3Keys.BattleToggleAutoCastActive);
-    }
-
     private void OnTogglePausePressed()
     {
         Match3AudioManager.Play(Match3Sfx.UiClick);
-        _input.CancelTargeting();
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.BattleTogglePauseActive);
     }
 
     private void OnReturnToMenuPressed()
     {
-        _input.CancelTargeting();
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.BattleReturnMenuActive);
         RefreshSlotList();
@@ -3018,7 +2838,6 @@ public partial class Match3Hud : CanvasLayer
 
     private void OnNewGamePressed()
     {
-        _input.CancelTargeting();
         var board = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BoardEntityName);
         if (board is null)
             return;
@@ -3035,7 +2854,6 @@ public partial class Match3Hud : CanvasLayer
 
     private void OnContinuePressed()
     {
-        _input.CancelTargeting();
         _ = _entry.Context.Persistence.Lifecycle.RequestContinueGame();
     }
 
@@ -3047,7 +2865,6 @@ public partial class Match3Hud : CanvasLayer
 
     private void RequestLoad(string slotId)
     {
-        _input.CancelTargeting();
         _entry.Context.Persistence.Save.RequestLoadGame(slotId);
     }
 

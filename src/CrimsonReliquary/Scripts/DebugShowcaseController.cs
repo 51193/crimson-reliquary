@@ -286,23 +286,6 @@ public partial class DebugShowcaseController : CanvasLayer
         GothicUiTheme.ApplyTierPrimaryButton(prism, AugmentRarity.Prismatic);
         row2.AddChild(prism);
 
-        // Row 3: Active skill states
-        var row3 = new HBoxContainer();
-        row3.AddThemeConstantOverride("separation", 10);
-        box.AddChild(row3);
-
-        var skReady = new Button { Text = "[Q] Ready / 就绪", CustomMinimumSize = new Vector2(160, 36) };
-        GothicUiTheme.ApplySkillSlotButton(skReady, ready: true, aiming: false);
-        row3.AddChild(skReady);
-
-        var skAim = new Button { Text = "[W] Aiming / 瞄准中", CustomMinimumSize = new Vector2(160, 36) };
-        GothicUiTheme.ApplySkillSlotButton(skAim, ready: true, aiming: true);
-        row3.AddChild(skAim);
-
-        var skCd = new Button { Text = "[E] Cooldown 4.2s", CustomMinimumSize = new Vector2(160, 36) };
-        GothicUiTheme.ApplySkillSlotButton(skCd, ready: false, aiming: false);
-        row3.AddChild(skCd);
-
         // Typography & CJK / Serif test block
         var serifTest = new Label { Text = "Gothic Display Serif: CRIMSON RELIQUARY · 猩红圣匣 · A0–A5 · ★ ✦ ▶ ◀" };
         GothicUiTheme.StyleGildedTitle(serifTest, 24, GothicUiTheme.BrightGold);

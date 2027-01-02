@@ -105,7 +105,7 @@ public static class Match3Balance
     /// <summary>Gold awarded for shattering a Bloodstone obstacle at Ascension 10+.</summary>
     public const int BloodstoneShatterGold = 3;
 
-    /// <summary>Active skill cooldown reduction in seconds awarded for shattering a Bloodstone at Ascension 10+.</summary>
+    /// <summary>Timed relic cooldown reduction in seconds awarded for shattering a Bloodstone at Ascension 3+.</summary>
     public const float BloodstoneShatterCooldownReduce = 1.5f;
 
     /// <summary>Inner arena radius below which enemies enter Scarlet Frenzy (+28% speed) at Ascension 4+.</summary>

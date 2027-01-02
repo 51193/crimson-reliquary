@@ -37,9 +37,8 @@ public sealed record TalentNodeDefinition(
     string DescEn,
     string DescZh,
     string? PrerequisiteId = null,
-    bool IsActiveSkill = false,
-    float ActiveCooldown = 0f,
-    bool NeedsBoardTarget = false)
+    bool IsTimedTrigger = false,
+    float TriggerCooldown = 0f)
 {
     /// <summary>True when this node is a standalone theme perk rather than part of a tiered upgrade line.</summary>
     public bool IsStandalone => string.IsNullOrEmpty(LineId);
@@ -288,9 +287,9 @@ public static class TalentCatalog
             "2x2 matching squares forge 3x3 Bombs!", "任意2x2同色方阵可直接合成3x3炸弹！",
             PrerequisiteId: "t_dm_1"),
         new("active_pinpoint_bomb", "consecrated_pyre", "line_demolition", 3, 5, AugmentRarity.Gold,
-            "[ACTIVE] Pinpoint Blast", "【主动】定点爆破 III",
-            "Detonate a 3x3 gem blast (5x5 w/ Core). 10s CD", "引爆指定位置3x3区域（10秒冷却）",
-            PrerequisiteId: "t_dm_2", IsActiveSkill: true, ActiveCooldown: 10f, NeedsBoardTarget: true),
+            "Pinpoint Blast III", "定点爆破 III",
+            "Every 10s, detonates a random 3x3 board area", "每 10 秒随机引爆棋盘 3×3 区域",
+            PrerequisiteId: "t_dm_2", IsTimedTrigger: true, TriggerCooldown: 10f),
         new("t_dm_4", "consecrated_pyre", "line_demolition", 4, 5, AugmentRarity.Gold,
             "Volatile Harvest IV", "易爆收割 IV",
             "Kills have 55% chance to forge a Line special", "击杀魔物有55%概率在棋盘锻造直线块",
@@ -311,9 +310,9 @@ public static class TalentCatalog
             "Sanctified Embers", "祝圣余烬",
             "+24% base Match-3 attack damage", "所有三消基础攻击伤害 +24%"),
         new("active_chaos_shuffle", "consecrated_pyre", null, 0, 0, AugmentRarity.Prismatic,
-            "[ACTIVE] Chaos Reforge", "【主动】混沌重铸",
-            "Shuffles board & forges 3 random specials! 16s", "洗牌并立即锻造3颗随机特殊宝石（16秒）",
-            IsActiveSkill: true, ActiveCooldown: 16f, NeedsBoardTarget: false),
+            "Chaos Reforge", "混沌重铸",
+            "Every 16s, shuffles board & forges 3 specials", "每 16 秒自动洗牌并锻造 3 颗特殊宝石",
+            IsTimedTrigger: true, TriggerCooldown: 16f),
 
         // =========================================================================
         // CORE 3: CRIMSON COVENANT (14 nodes: 5 + 5 + 4)
@@ -424,9 +423,9 @@ public static class TalentCatalog
             "Storm Conductor", "导雷徽章",
             "+14% crit chance & +10% combo step damage", "暴击率 +14% · 连消每段伤害 +10%"),
         new("active_cross_laser", "tempest_judgement", null, 0, 0, AugmentRarity.Prismatic,
-            "[ACTIVE] Orbital Cross", "【主动】轨道十字炮",
-            "Obliterate a gem's entire row & column! 12s CD", "发射十字激光清空整行与整列（12秒）",
-            IsActiveSkill: true, ActiveCooldown: 12f, NeedsBoardTarget: true),
+            "Orbital Cross", "轨道十字炮",
+            "Every 12s, fires a cross laser on a random row/col", "每 12 秒随机发射十字激光清空整行与整列",
+            IsTimedTrigger: true, TriggerCooldown: 12f),
         new("p_tj_volatile", "tempest_judgement", null, 0, 0, AugmentRarity.Gold,
             "Volatile Sky", "裂空星坠",
             "Falling gems gain +5.5% natural special rate", "新下落宝石有 5.5% 概率自带特殊效果"),
@@ -467,9 +466,9 @@ public static class TalentCatalog
             "Hits of 75+ dmg knock front foe back 0.85u", "单次75+伤害将最近敌人击退 0.85 格",
             PrerequisiteId: "t_ag_1"),
         new("active_shockwave", "cathedral_bastion", "line_aegis", 3, 5, AugmentRarity.Gold,
-            "[ACTIVE] Repulsor Wave", "【主动】斥力冲击 III",
-            "Knock all foes back 3.5u & briefly slow. 14s", "击退全场魔物3.5格并短暂冻结（14秒）",
-            PrerequisiteId: "t_ag_2", IsActiveSkill: true, ActiveCooldown: 14f, NeedsBoardTarget: false),
+            "Repulsor Wave III", "斥力冲击 III",
+            "Every 14s, blasts foes back 3.5u & briefly freezes", "每 14 秒自动击退全场魔物 3.5 格并短暂冻结",
+            PrerequisiteId: "t_ag_2", IsTimedTrigger: true, TriggerCooldown: 14f),
         new("t_ag_4", "cathedral_bastion", "line_aegis", 4, 5, AugmentRarity.Gold,
             "Aegis Rebound IV", "圣盾反震 IV",
             "Once/run fatal breach blasts foes & heals +2!", "每局一次濒死反震击飞魔物并回复2护盾！",
@@ -490,9 +489,9 @@ public static class TalentCatalog
             "Sanctum Magnet", "圣坛引力",
             "+60% drop magnet speed & +15% XP gained", "经验与金币磁吸加速 +60% · 经验 +15%"),
         new("active_time_freeze", "cathedral_bastion", null, 0, 0, AugmentRarity.Prismatic,
-            "[ACTIVE] Stasis Field", "【主动】静滞力场",
-            "Freeze all foes 5.5s & +40% bonus dmg! 18s CD", "冻结全场5.5秒且期间伤害+40%（18秒）",
-            IsActiveSkill: true, ActiveCooldown: 18f, NeedsBoardTarget: false),
+            "Stasis Field", "静滞力场",
+            "Every 18s, freezes foes 5.5s with +40% bonus dmg", "每 18 秒冻结全场 5.5 秒且期间伤害 +40%",
+            IsTimedTrigger: true, TriggerCooldown: 18f),
 
         // =========================================================================
         // CORE 6: ARCANE HOROLOGY (14 nodes: 5 + 5 + 4)
@@ -506,9 +505,9 @@ public static class TalentCatalog
             "+20% special dmg & +3.5% natural specials", "特块伤害 +20% · 自然特块率 +3.5%",
             PrerequisiteId: "t_lg_1"),
         new("active_prism_forge", "arcane_horology", "line_longinus", 3, 5, AugmentRarity.Gold,
-            "[ACTIVE] Prism Transmute", "【主动】棱彩点化 III",
-            "Turn any board gem into a Color Bomb! 15s CD", "将指定宝石立刻点化为彩虹炸弹（15秒）",
-            PrerequisiteId: "t_lg_2", IsActiveSkill: true, ActiveCooldown: 15f, NeedsBoardTarget: true),
+            "Prism Transmute III", "棱彩点化 III",
+            "Every 15s, turns a random gem into a Color Bomb", "每 15 秒随机将一颗宝石点化为彩虹炸弹",
+            PrerequisiteId: "t_lg_2", IsTimedTrigger: true, TriggerCooldown: 15f),
         new("t_lg_4", "arcane_horology", "line_longinus", 4, 5, AugmentRarity.Prismatic,
             "Prism Forge Core IV", "彩球锻核 IV",
             "Every 5 valid moves forges a free Color Bomb!", "每进行5次有效交换自动锻造1颗彩球！",
@@ -606,18 +605,18 @@ public static class TalentCatalog
         // =========================================================================
         new("t_hh_1", "hextech_haste", "line_haste", 1, 3, AugmentRarity.Silver,
             "Arcane Haste I", "秘法迅捷 I",
-            "All active skill cooldowns recover 22% faster", "所有主动技能冷却恢复提速 22%"),
+            "All timed relic cooldowns recover 22% faster", "所有定时遗物冷却恢复提速 22%"),
         new("t_hh_2", "hextech_haste", "line_haste", 2, 3, AugmentRarity.Gold,
             "Sapphire Conduit II", "蓝宝石魔导 II",
-            "Each Blue gem cleared cuts cooldowns by 0.35s", "每消除1颗蓝宝石减少全部主动冷却 0.35秒",
+            "Each Blue gem cleared cuts relic cooldowns by 0.35s", "每消除1颗蓝宝石减少全部定时冷却 0.35秒",
             PrerequisiteId: "t_hh_1"),
         new("t_hh_3", "hextech_haste", "line_haste", 3, 3, AugmentRarity.Prismatic,
             "Chrono Conduit III", "时空魔导 III",
-            "Cooldowns -25% faster & +16% board speed!", "主动冷却再减25%且棋盘动画提速16%！",
+            "Timed cooldowns -25% faster & +16% board speed!", "定时冷却再减25%且棋盘动画提速16%！",
             PrerequisiteId: "t_hh_2"),
         new("p_hh_surge", "hextech_haste", null, 0, 0, AugmentRarity.Silver,
             "Quickened Pulse", "疾速脉动",
-            "Active cooldowns -18% & +12% base damage", "主动冷却 -18% · 基础三消伤害 +12%"),
+            "Timed cooldowns -18% & +12% base damage", "定时冷却 -18% · 基础三消伤害 +12%"),
         new("p_hh_flow", "hextech_haste", null, 0, 0, AugmentRarity.Silver,
             "Fluid Hands", "行云流水",
             "Gem swap, clear, and fall speed +18%", "棋盘交换、消除与下落速度 +18%"),
@@ -765,7 +764,7 @@ public static class TalentCatalog
             "+25% mercenary damage & +18% special damage", "佣兵伤害 +25% · 特殊宝石伤害 +18%"),
         new("p_sc_vesper", "spectral_choir", null, 0, 0, AugmentRarity.Gold,
             "Vesper Resonance", "晚祷共鸣",
-            "Active cooldowns -20% & +22% weapon damage", "主动冷却 -20% · 全武器伤害 +22%"),
+            "Timed cooldowns -20% & +22% weapon damage", "定时冷却 -20% · 全武器伤害 +22%"),
 
         // =========================================================================
         // SUPPORT 11: BLOOD ALCHEMY (6 nodes: 3 + 3)
@@ -1541,9 +1540,8 @@ public static class TalentCatalog
 
         var targetCount = Math.Clamp(choiceCount, 1, 4);
         var ownedSet = new HashSet<string>(ownedIds, StringComparer.Ordinal);
-        var activeSlotsFull = activeSkills.Count >= AugmentCatalog.MaxActiveSkillSlots;
 
-        var eligible = CollectEligibleNodes(ownedSet, activeSlotsFull, excluded: null, minRarity, bans);
+        var eligible = CollectEligibleNodes(ownedSet, excluded: null, minRarity, bans);
         if (eligible.Count <= targetCount)
             return eligible.Select(static d => d.Id).ToList();
 
@@ -1579,11 +1577,10 @@ public static class TalentCatalog
 
         var ownedSet = new HashSet<string>(ownedIds, StringComparer.Ordinal);
         var excluded = new HashSet<string>(currentChoices, StringComparer.Ordinal);
-        var activeSlotsFull = activeSkills.Count >= AugmentCatalog.MaxActiveSkillSlots;
 
-        var eligible = CollectEligibleNodes(ownedSet, activeSlotsFull, excluded, minRarity, bans);
+        var eligible = CollectEligibleNodes(ownedSet, excluded, minRarity, bans);
         if (eligible.Count == 0 && minRarity.HasValue)
-            eligible = CollectEligibleNodes(ownedSet, activeSlotsFull, excluded, null, bans);
+            eligible = CollectEligibleNodes(ownedSet, excluded, null, bans);
         if (eligible.Count == 0)
             return null;
 
@@ -1695,8 +1692,7 @@ public static class TalentCatalog
         }
 
         // 3. Pure uniform random eligible active-theme talents with randomized stock count (6..9 base, +2 with Gilded Ledger III)!
-        var activeSlotsFull = activeSkills.Count >= AugmentCatalog.MaxActiveSkillSlots;
-        var eligible = CollectEligibleNodes(ownedSet, activeSlotsFull, usedTalentIds, minRarity: null, bans);
+        var eligible = CollectEligibleNodes(ownedSet, usedTalentIds, minRarity: null, bans);
         ShuffleUniform(eligible, nextInt);
 
         var randomTalentCount = 6 + nextInt(4) + Math.Max(0, extraTalentBays);
@@ -1775,7 +1771,6 @@ public static class TalentCatalog
 
     private static List<TalentNodeDefinition> CollectEligibleNodes(
         HashSet<string> ownedSet,
-        bool activeSlotsFull,
         HashSet<string>? excluded,
         AugmentRarity? minRarity,
         ThemeBanState? bans)
@@ -1788,8 +1783,6 @@ public static class TalentCatalog
             if (excluded is not null && excluded.Contains(node.Id))
                 continue;
             if (bans is not null && !bans.IsThemeActive(node.ThemeId))
-                continue;
-            if (node.IsActiveSkill && activeSlotsFull)
                 continue;
             if (node.PrerequisiteId is not null && !ownedSet.Contains(node.PrerequisiteId))
                 continue;
@@ -1900,8 +1893,7 @@ public static class TalentCatalog
             PrerequisiteId: n.PrerequisiteId,
             ChainBadge: badge,
             MaxStacks: 1,
-            IsActiveSkill: n.IsActiveSkill,
-            ActiveCooldown: n.ActiveCooldown,
-            NeedsBoardTarget: n.NeedsBoardTarget);
+            IsTimedTrigger: n.IsTimedTrigger,
+            TriggerCooldown: n.TriggerCooldown);
     }
 }

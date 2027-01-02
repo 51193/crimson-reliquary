@@ -11,8 +11,7 @@ namespace CrimsonReliquary;
 
 /// <summary>
 ///     3D mouse raycast and keyboard input handler supporting click-then-click
-///     and drag swapping, <c>Q/W/E</c> active skill casting, and board-cell
-///     targeting mode for targeted active skills.
+///     and drag gem swapping, Tab talent tree toggle, and P/Esc pause.
 /// </summary>
 public partial class Match3InputController : Node
 {
@@ -40,9 +39,6 @@ public partial class Match3InputController : Node
 
     /// <summary>Raised when the player presses Tab to toggle the Build &amp; Evolution Codex.</summary>
     public static event Action? BuildCodexToggleRequested;
-
-    /// <summary>The active skill currently awaiting a board-cell click, or null.</summary>
-    public string? PendingTargetSkillId { get; private set; }
 
     /// <summary>Creates the input controller bound to <paramref name="entry" />.</summary>
     public Match3InputController(Match3Entry entry)
@@ -73,7 +69,6 @@ public partial class Match3InputController : Node
         _bufferedTo = null;
         _idleSeconds = 0f;
         ActiveHintPair = null;
-        PendingTargetSkillId = null;
     }
 
     /// <inheritdoc />
@@ -137,108 +132,6 @@ public partial class Match3InputController : Node
         }
     }
 
-    /// <summary>Triggers an equipped active skill by slot index (0=Q, 1=W, 2=E).</summary>
-    public void TriggerSkillSlot(int slotIndex)
-    {
-        var session = _entry.Runtime.SessionManager.ForegroundSession;
-        var battle = session?.FindByName(Match3Keys.BattleEntityName);
-        if (session is null || battle is null)
-            return;
-
-        if (EntityDataReader.ReadBool(battle, Match3Keys.BattleGameOver) ||
-            EntityDataReader.ReadBool(battle, Match3Keys.BattlePaused) ||
-            BoardStateHelper.IsDraftPending(battle))
-            return;
-
-        var skills = AugmentCatalog.DeserializeActiveSkills(
-            EntityDataReader.ReadString(battle, Match3Keys.AugmentsActiveSkillsJson));
-        if (slotIndex < 0 || slotIndex >= skills.Count)
-            return;
-
-        var slot = skills[slotIndex];
-        if (slot.CooldownRemaining > 0.05f)
-            return;
-
-        var def = AugmentCatalog.Find(slot.SkillId);
-        if (def is null)
-            return;
-
-        if (def.NeedsBoardTarget)
-        {
-            PendingTargetSkillId = string.Equals(PendingTargetSkillId, def.Id, StringComparison.Ordinal)
-                ? null
-                : def.Id;
-            ClearSelection(session);
-        }
-        else
-        {
-            PendingTargetSkillId = null;
-            battle.InvokeStrategy(
-                Match3Keys.AugmentCastSkillActive,
-                JsonSerializer.Serialize(new CastSkillRequest(def.Id)));
-        }
-    }
-
-    /// <summary>Cancels any active board-cell targeting mode.</summary>
-    public void CancelTargeting() => PendingTargetSkillId = null;
-
-    private void TryRightClickCastSkill(Vector2 screenPos)
-    {
-        if (Match3EffectsController.GameBoxOpenAmount > 0.10f || Match3EffectsController.MenuPoseAmount > 0.08f)
-            return;
-
-        var session = _entry.Runtime.SessionManager.ForegroundSession;
-        var board = session?.FindByName(Match3Keys.BoardEntityName);
-        var battle = session?.FindByName(Match3Keys.BattleEntityName);
-        if (session is null || board is null || battle is null)
-            return;
-
-        if (!EntityDataReader.ReadBool(battle, Match3Keys.BattleStarted) ||
-            EntityDataReader.ReadBool(battle, Match3Keys.BattlePaused) ||
-            EntityDataReader.ReadBool(battle, Match3Keys.BattleGameOver) ||
-            EntityDataReader.ReadBool(battle, Match3Keys.BattleShopOpen) ||
-            BoardStateHelper.IsDraftPending(battle))
-            return;
-
-        var skills = AugmentCatalog.DeserializeActiveSkills(
-            EntityDataReader.ReadString(battle, Match3Keys.AugmentsActiveSkillsJson));
-        if (skills.Count == 0)
-            return;
-
-        // Find the first ready active skill; if board-targeted, cast directly on the gem under the cursor!
-        var hitName = RaycastTileEntityName(screenPos);
-        var hitEntity = hitName is not null ? session.FindByName(hitName) : null;
-
-        foreach (var slot in skills)
-        {
-            if (slot.CooldownRemaining > 0.05f)
-                continue;
-
-            var def = AugmentCatalog.Find(slot.SkillId);
-            if (def is null)
-                continue;
-
-            if (def.NeedsBoardTarget)
-            {
-                if (hitEntity is null || hitEntity.IsPendingKill)
-                    continue;
-                var gx = hitEntity.GetData<int>(Match3Keys.TileGridX);
-                var gy = hitEntity.GetData<int>(Match3Keys.TileGridY);
-                ClearSelection(session);
-                battle.InvokeStrategy(
-                    Match3Keys.AugmentCastSkillActive,
-                    JsonSerializer.Serialize(new CastSkillRequest(def.Id, gx, gy)));
-                return;
-            }
-
-            ClearSelection(session);
-            battle.InvokeStrategy(
-                Match3Keys.AugmentCastSkillActive,
-                JsonSerializer.Serialize(new CastSkillRequest(def.Id)));
-            return;
-        }
-    }
-
     private void TryTogglePause()
     {
         var session = _entry.Runtime.SessionManager.ForegroundSession;
@@ -251,7 +144,6 @@ public partial class Match3InputController : Node
             BoardStateHelper.IsDraftPending(battle))
             return;
 
-        CancelTargeting();
         Match3AudioManager.Play(Match3Sfx.UiClick);
         battle.InvokeStrategy(Match3Keys.BattleTogglePauseActive);
     }
@@ -266,43 +158,20 @@ public partial class Match3InputController : Node
         {
             switch (key.Keycode)
             {
-                case Key.Q:
-                    TriggerSkillSlot(0);
-                    return;
-                case Key.W:
-                    TriggerSkillSlot(1);
-                    return;
-                case Key.E:
-                    TriggerSkillSlot(2);
-                    return;
                 case Key.Tab:
                     Match3AudioManager.Play(Match3Sfx.PaperRustle, 1.04f);
                     BuildCodexToggleRequested?.Invoke();
                     GetViewport().SetInputAsHandled();
                     return;
                 case Key.P:
-                    TryTogglePause();
-                    return;
                 case Key.Escape:
-                    if (PendingTargetSkillId is not null)
-                        CancelTargeting();
-                    else
-                        TryTogglePause();
+                    TryTogglePause();
                     return;
             }
         }
 
         if (@event is InputEventMouseButton mb)
         {
-            if (mb.ButtonIndex == MouseButton.Right && mb.Pressed)
-            {
-                if (PendingTargetSkillId is not null)
-                    CancelTargeting();
-                else
-                    TryRightClickCastSkill(mb.Position);
-                return;
-            }
-
             if (mb.ButtonIndex == MouseButton.Left)
             {
                 if (mb.Pressed)
@@ -350,7 +219,6 @@ public partial class Match3InputController : Node
              EntityDataReader.ReadBool(battle, Match3Keys.BattleShopOpen) ||
              BoardStateHelper.IsDraftPending(battle)))
         {
-            PendingTargetSkillId = null;
             return;
         }
 
@@ -370,20 +238,6 @@ public partial class Match3InputController : Node
         var hitEntity = session.FindByName(hitName);
         if (hitEntity is null || hitEntity.IsPendingKill)
             return;
-
-        // If a board-targeted active skill is armed, cast it on the clicked gem!
-        if (PendingTargetSkillId is not null && battle is not null)
-        {
-            var gx = hitEntity.GetData<int>(Match3Keys.TileGridX);
-            var gy = hitEntity.GetData<int>(Match3Keys.TileGridY);
-            var skillId = PendingTargetSkillId;
-            PendingTargetSkillId = null;
-            ClearSelection(session);
-            battle.InvokeStrategy(
-                Match3Keys.AugmentCastSkillActive,
-                JsonSerializer.Serialize(new CastSkillRequest(skillId, gx, gy)));
-            return;
-        }
 
         // Clicking a cursed-locked tile or A10 Bloodstone obstacle triggers tactile clank feedback instead of selecting it.
         if (EntityDataReader.ReadBool(hitEntity, Match3Keys.TileLocked) ||
@@ -465,9 +319,6 @@ public partial class Match3InputController : Node
 
     private void HandleDrag(Vector2 currentPos)
     {
-        if (PendingTargetSkillId is not null)
-            return;
-
         var session = _entry.Runtime.SessionManager.ForegroundSession;
         var board = session?.FindByName(Match3Keys.BoardEntityName);
         var dragEntity = _dragTileName is not null ? session?.FindByName(_dragTileName) : null;

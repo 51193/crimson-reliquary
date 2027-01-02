@@ -37,7 +37,6 @@ public partial class DiegeticMainMenuController : Node
     public static bool HasActiveRun { get; set; }
 
     private readonly Match3Entry _entry;
-    private readonly Match3InputController _input;
 
     private ISessionRun? _trackedSession;
     private GothicStudySceneBuilder.DiegeticDeskMenuRig? _rig;
@@ -118,12 +117,10 @@ public partial class DiegeticMainMenuController : Node
     private Dictionary<string, SaveMetaDataEntry> _cachedSaves = new(StringComparer.Ordinal);
 
     /// <summary>Creates the diegetic 3D main menu controller.</summary>
-    public DiegeticMainMenuController(Match3Entry entry, Match3InputController input)
+    public DiegeticMainMenuController(Match3Entry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        ArgumentNullException.ThrowIfNull(input);
         _entry = entry;
-        _input = input;
     }
 
     /// <inheritdoc />
@@ -1232,7 +1229,6 @@ public partial class DiegeticMainMenuController : Node
                 }
                 _scrollsExpanded = false;
                 Match3AudioManager.Play(Match3Sfx.PaperRustle, 1.0f);
-                _input.CancelTargeting();
                 _ = _entry.Context.Persistence.Lifecycle.RequestContinueGame();
                 break;
 
@@ -1302,13 +1298,11 @@ public partial class DiegeticMainMenuController : Node
 
         _scrollsExpanded = false;
         Match3AudioManager.Play(Match3Sfx.PaperRustle, 1.08f);
-        _input.CancelTargeting();
         _entry.Context.Persistence.Save.RequestLoadGame(slotId);
     }
 
     private void StartNewRunSeamlessly()
     {
-        _input.CancelTargeting();
         var session = _entry.Runtime.SessionManager.ForegroundSession;
         var board = session?.FindByName(Match3Keys.BoardEntityName);
         var battle = session?.FindByName(Match3Keys.BattleEntityName);
@@ -1322,7 +1316,6 @@ public partial class DiegeticMainMenuController : Node
 
     private void ResumeActiveRunSeamlessly()
     {
-        _input.CancelTargeting();
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.BattleStartActive);
     }

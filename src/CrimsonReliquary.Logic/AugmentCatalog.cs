@@ -22,7 +22,7 @@ public enum AugmentRarity
     Prismatic = 2
 }
 
-/// <summary>Immutable UI/runtime view descriptor for one roguelike talent or active skill.</summary>
+/// <summary>Immutable UI/runtime view descriptor for one roguelike talent or timed relic trigger.</summary>
 public sealed record AugmentDefinition(
     string Id,
     string Name,
@@ -31,11 +31,10 @@ public sealed record AugmentDefinition(
     string? PrerequisiteId = null,
     string? ChainBadge = null,
     int MaxStacks = 1,
-    bool IsActiveSkill = false,
-    float ActiveCooldown = 0f,
-    bool NeedsBoardTarget = false);
+    bool IsTimedTrigger = false,
+    float TriggerCooldown = 0f);
 
-/// <summary>Serializable cooldown state for an equipped active skill slot.</summary>
+/// <summary>Serializable cooldown state for an acquired autonomous timed relic trigger.</summary>
 public sealed class ActiveSkillSlotState
 {
     public string SkillId { get; set; } = string.Empty;
@@ -121,8 +120,6 @@ public sealed class AugmentBuildStats
 /// </summary>
 public static class AugmentCatalog
 {
-    public const int MaxActiveSkillSlots = 3;
-
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase

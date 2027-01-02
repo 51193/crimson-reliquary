@@ -61,7 +61,6 @@ public sealed class BalancePersonaGateTests
             var board = session.FindByName(Match3Keys.BoardEntityName)!;
             var battle = session.FindByName(Match3Keys.BattleEntityName)!;
             BalanceRegressionTests.StartBattleWithAugments(battle, stressAugments);
-            battle.SetData(Match3Keys.BattleAutoCastSkills, false);
             battle.SetData(Match3Keys.BattleStageQuota, 9999);
             board.InvokeStrategy(Match3Keys.BoardApplyConfigActive, JsonSerializer.Serialize(new BoardConfigRequest(10, 4)));
             _ = DriveMoveToReady(host, board);
