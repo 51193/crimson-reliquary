@@ -27,8 +27,11 @@ public partial class DiegeticMainMenuController : Node
     /// <summary>Optional hook for automated visual audits to force the 3D save scrolls unfurled.</summary>
     public static bool AuditForceScrollsExpanded { get; set; }
 
-    /// <summary>Optional hook for automated visual audits to display the 15-tier Blood Pact Codex.</summary>
+    /// <summary>Optional hook for automated visual audits to display the 6-tier Blood Pact Codex.</summary>
     public static bool AuditForceCodexOpen { get; set; }
+
+    /// <summary>Debug showcase hook to trigger the 3D Black-Hole Orrery emergence cinematic immediately.</summary>
+    public static bool DebugTriggerOrreryIntro { get; set; }
 
     /// <summary>Tracks whether a live run has been started in this session (enables Resume silver bolt).</summary>
     public static bool HasActiveRun { get; set; }
@@ -73,6 +76,16 @@ public partial class DiegeticMainMenuController : Node
     private Button _codexNextBtn = null!;
     private bool _codexOpen;
     private string _renderedCodexKey = string.Empty;
+    private PanelContainer _orreryUnlockBanner = null!;
+    private Label _orreryUnlockBannerLabel = null!;
+    private float _orreryUnlockBannerTimer;
+    private float _orreryIntroTimer = -1f;
+    private bool _orreryIntroLanded;
+    private Node3D? _blackHoleRig;
+    private Node3D? _blackHoleOuterRing;
+    private Node3D? _blackHoleInnerRing;
+    private MeshInstance3D? _landingShockwave;
+    private StandardMaterial3D? _landingShockwaveMat;
 
     private string _lang = Match3Loc.DefaultLanguage;
     private int _ascension;
@@ -111,6 +124,7 @@ public partial class DiegeticMainMenuController : Node
     public override void _ExitTree()
     {
         Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
+        CleanupBlackHoleRig();
         _rig = null;
     }
 
@@ -168,6 +182,32 @@ public partial class DiegeticMainMenuController : Node
 
         if (!started)
             Match3EffectsController.TargetAscension = _ascension;
+
+        // First-victory Black-Hole Orrery Emergence Cinematic trigger (when returning to the seated Main Menu)
+        if (!started && menuPose > 0.85f && _rig is not null && _orreryIntroTimer < 0f)
+        {
+            var sysBb = _entry.Context.State.SystemBlackboard;
+            var pendingIntro = sysBb.TryGet<bool>(Match3Keys.SystemOrreryIntroPendingKey, out var pi) && pi;
+            if (DebugTriggerOrreryIntro)
+            {
+                DebugTriggerOrreryIntro = false;
+                if (_highestClearedAscension < 0)
+                {
+                    _highestClearedAscension = 0;
+                    sysBb.SetValue(Match3Keys.SystemHighestClearedAscensionKey, 0);
+                }
+                sysBb.SetValue(Match3Keys.SystemOrreryIntroPendingKey, false);
+                StartOrreryBlackHoleIntro();
+            }
+            else if (pendingIntro && _highestClearedAscension >= 0)
+            {
+                sysBb.SetValue(Match3Keys.SystemOrreryIntroPendingKey, false);
+                StartOrreryBlackHoleIntro();
+            }
+        }
+
+        if (_orreryUnlockBannerTimer > 0f)
+            _orreryUnlockBannerTimer = MathF.Max(0f, _orreryUnlockBannerTimer - dt);
 
         _saveRefreshTimer += dt;
         if (_saveRefreshTimer >= 0.65 && menuPose > 0.10f)
@@ -340,13 +380,14 @@ public partial class DiegeticMainMenuController : Node
             ? savedLang.ToLowerInvariant()
             : Match3Loc.DefaultLanguage;
 
-        var nextAsc = sysBb.TryGet<int>(Match3Keys.SystemAscensionKey, out var savedAsc)
-            ? Match3Balance.ClampAscension(savedAsc)
-            : 0;
-
         var nextCleared = sysBb.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey, out var savedCleared)
             ? Match3Balance.ClampAscension(savedCleared)
             : -1;
+        var maxUnlocked = Match3Balance.MaxUnlockedAscension(nextCleared);
+        var hasSavedAsc = sysBb.TryGet<int>(Match3Keys.SystemAscensionKey, out var savedAsc);
+        var nextAsc = hasSavedAsc ? Math.Clamp(savedAsc, 0, maxUnlocked) : 0;
+        if (hasSavedAsc && savedAsc != nextAsc)
+            sysBb.SetValue(Match3Keys.SystemAscensionKey, nextAsc);
         var nextClass = sysBb.TryGet<string>(Match3Keys.SystemStarterClassKey, out var savedClass) && !string.IsNullOrWhiteSpace(savedClass)
             ? StarterClassCatalog.Resolve(savedClass).Id
             : StarterClassCatalog.DefaultClassId;
@@ -481,6 +522,44 @@ public partial class DiegeticMainMenuController : Node
         _whisperLabel.AddThemeFontSizeOverride("font_size", 13);
         _whisperLabel.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
         margin.AddChild(_whisperLabel);
+
+        // Top unlock notification banner displayed after the first victory when the 3D Orrery drops from the void rift
+        _orreryUnlockBanner = new PanelContainer
+        {
+            Name = "OrreryUnlockBanner",
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            GrowHorizontal = Control.GrowDirection.Both
+        };
+        _orreryUnlockBanner.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        _orreryUnlockBanner.OffsetLeft = -340;
+        _orreryUnlockBanner.OffsetRight = 340;
+        _orreryUnlockBanner.OffsetTop = 94;
+        _orreryUnlockBanner.OffsetBottom = 136;
+        _orreryUnlockBanner.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.145f, 0.036f, 0.062f, 0.96f),
+            new Color(1.0f, 0.82f, 0.36f, 0.98f),
+            borderWidth: 2,
+            cornerRadius: 8,
+            shadowSize: 18,
+            shadowColor: new Color(0.85f, 0.24f, 0.16f, 0.45f)));
+        _overlayRoot.AddChild(_orreryUnlockBanner);
+
+        var unlockMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        unlockMargin.AddThemeConstantOverride("margin_left", 18);
+        unlockMargin.AddThemeConstantOverride("margin_right", 18);
+        unlockMargin.AddThemeConstantOverride("margin_top", 6);
+        unlockMargin.AddThemeConstantOverride("margin_bottom", 6);
+        _orreryUnlockBanner.AddChild(unlockMargin);
+
+        _orreryUnlockBannerLabel = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        GothicUiTheme.StyleGildedTitle(_orreryUnlockBannerLabel, 15, GothicUiTheme.BrightGold);
+        unlockMargin.AddChild(_orreryUnlockBannerLabel);
 
         // Compact Gothic Eclipse Ascension Quick-Control Dock tucked cleanly in the bottom-right dark floor corner!
         _ascDockPanel = new PanelContainer
@@ -816,6 +895,7 @@ public partial class DiegeticMainMenuController : Node
         var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
         _codexTitleLabel.Text = Match3Loc.Tr(_lang, "menu.codex.title");
         _codexSubLabel.Text = Match3Loc.Tr(_lang, "menu.codex.sub");
+        var maxUnlocked = Match3Balance.MaxUnlockedAscension(_highestClearedAscension);
         _codexHighestLabel.Text = _highestClearedAscension >= 0
             ? Match3Loc.FormatForPlatform($"✦ {string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.codex.highest"), _highestClearedAscension)}")
             : Match3Loc.Tr(_lang, "menu.codex.none_cleared");
@@ -825,7 +905,7 @@ public partial class DiegeticMainMenuController : Node
         _codexPrevBtn.Modulate = _ascension <= 0 ? new Color(0.58f, 0.56f, 0.60f, 0.82f) : Colors.White;
         _codexCloseBtn.Text = Match3Loc.Tr(_lang, "menu.codex.close");
         _codexNextBtn.Text = Match3Loc.FormatForPlatform(isEn ? "Raise Tier ▶" : "提升蚀度 ▶");
-        _codexNextBtn.Modulate = _ascension >= Match3Keys.MaxAscensionLevel ? new Color(0.58f, 0.56f, 0.60f, 0.82f) : Colors.White;
+        _codexNextBtn.Modulate = _ascension >= maxUnlocked ? new Color(0.58f, 0.56f, 0.60f, 0.82f) : Colors.White;
 
         foreach (var child in _codexLeftCol.GetChildren())
             child.QueueFree();
@@ -836,8 +916,9 @@ public partial class DiegeticMainMenuController : Node
         {
             var capturedLevel = level;
             var (tierName, tierDesc) = Match3Loc.TrAscension(_lang, level);
-            var isSelected = level == _ascension;
-            var isCumulativeActive = level > 0 && level <= _ascension;
+            var isLocked = level > maxUnlocked;
+            var isSelected = !isLocked && level == _ascension;
+            var isCumulativeActive = !isLocked && level > 0 && level <= _ascension;
             var isConquered = _highestClearedAscension >= 0 && level <= _highestClearedAscension;
 
             var rowBtn = new Button
@@ -845,32 +926,42 @@ public partial class DiegeticMainMenuController : Node
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 SizeFlagsVertical = Control.SizeFlags.ExpandFill,
                 CustomMinimumSize = new Vector2(0, 58),
+                Disabled = isLocked,
                 Text = string.Empty
             };
 
-            // Distinct Gothic visual hierarchy: Selected (royal blood & bright gold) vs Conquered (warm bronze-gold) vs Active-Unconquered (crimson) vs Dormant (obsidian)
-            var bgCol = isSelected
-                ? new Color(0.32f, 0.088f, 0.118f, 0.96f)
-                : isConquered
-                    ? new Color(0.132f, 0.094f, 0.058f, 0.92f)
-                    : isCumulativeActive
-                        ? new Color(0.145f, 0.048f, 0.068f, 0.92f)
-                        : new Color(0.065f, 0.050f, 0.072f, 0.84f);
-            var borderCol = isSelected
-                ? new Color(1.0f, 0.84f, 0.36f, 1.0f)
-                : isConquered
-                    ? new Color(0.74f, 0.58f, 0.30f, 0.82f)
-                    : isCumulativeActive
-                        ? new Color(0.76f, 0.24f, 0.30f, 0.88f)
-                        : new Color(0.36f, 0.30f, 0.24f, 0.60f);
+            // Distinct Gothic visual hierarchy: Selected vs Conquered vs Active vs Unlocked vs Locked
+            var bgCol = isLocked
+                ? new Color(0.036f, 0.030f, 0.044f, 0.72f)
+                : isSelected
+                    ? new Color(0.32f, 0.088f, 0.118f, 0.96f)
+                    : isConquered
+                        ? new Color(0.132f, 0.094f, 0.058f, 0.92f)
+                        : isCumulativeActive
+                            ? new Color(0.145f, 0.048f, 0.068f, 0.92f)
+                            : new Color(0.065f, 0.050f, 0.072f, 0.84f);
+            var borderCol = isLocked
+                ? new Color(0.24f, 0.21f, 0.20f, 0.48f)
+                : isSelected
+                    ? new Color(1.0f, 0.84f, 0.36f, 1.0f)
+                    : isConquered
+                        ? new Color(0.74f, 0.58f, 0.30f, 0.82f)
+                        : isCumulativeActive
+                            ? new Color(0.76f, 0.24f, 0.30f, 0.88f)
+                            : new Color(0.36f, 0.30f, 0.24f, 0.60f);
             var normBox = GothicUiTheme.CreatePanelBox(bgCol, borderCol, borderWidth: isSelected ? 2 : 1, cornerRadius: 5);
             var hovBox = (StyleBoxFlat)normBox.Duplicate();
-            hovBox.BgColor = bgCol.Lightened(0.12f);
-            hovBox.BorderColor = new Color(1.0f, 0.88f, 0.48f);
+            if (!isLocked)
+            {
+                hovBox.BgColor = bgCol.Lightened(0.12f);
+                hovBox.BorderColor = new Color(1.0f, 0.88f, 0.48f);
+            }
             rowBtn.AddThemeStyleboxOverride("normal", normBox);
             rowBtn.AddThemeStyleboxOverride("hover", hovBox);
             rowBtn.AddThemeStyleboxOverride("pressed", normBox);
-            rowBtn.Pressed += () => SelectAscension(capturedLevel);
+            rowBtn.AddThemeStyleboxOverride("disabled", normBox);
+            if (!isLocked)
+                rowBtn.Pressed += () => SelectAscension(capturedLevel);
 
             var rowMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             rowMargin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -895,14 +986,27 @@ public partial class DiegeticMainMenuController : Node
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             tierBadge.AddThemeFontSizeOverride("font_size", 14);
-            tierBadge.AddThemeColorOverride("font_color", isSelected
-                ? new Color(1.0f, 0.90f, 0.44f)
-                : isCumulativeActive
-                    ? new Color(0.98f, 0.84f, 0.62f)
-                    : new Color(0.76f, 0.72f, 0.66f));
+            tierBadge.AddThemeColorOverride("font_color", isLocked
+                ? new Color(0.46f, 0.43f, 0.45f)
+                : isSelected
+                    ? new Color(1.0f, 0.90f, 0.44f)
+                    : isCumulativeActive
+                        ? new Color(0.98f, 0.84f, 0.62f)
+                        : new Color(0.76f, 0.72f, 0.66f));
             topLine.AddChild(tierBadge);
 
-            if (isConquered)
+            if (isLocked)
+            {
+                var lockedLbl = new Label
+                {
+                    Text = string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.codex.locked"), Math.Max(0, level - 1)),
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                };
+                lockedLbl.AddThemeFontSizeOverride("font_size", 11);
+                lockedLbl.AddThemeColorOverride("font_color", new Color(0.62f, 0.44f, 0.44f));
+                topLine.AddChild(lockedLbl);
+            }
+            else if (isConquered)
             {
                 var clearedLbl = new Label
                 {
@@ -933,11 +1037,13 @@ public partial class DiegeticMainMenuController : Node
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             descLbl.AddThemeFontSizeOverride("font_size", 12);
-            descLbl.AddThemeColorOverride("font_color", isSelected
-                ? new Color(0.98f, 0.94f, 0.86f)
-                : isCumulativeActive
-                    ? new Color(0.88f, 0.82f, 0.76f)
-                    : new Color(0.64f, 0.60f, 0.58f));
+            descLbl.AddThemeColorOverride("font_color", isLocked
+                ? new Color(0.42f, 0.40f, 0.42f)
+                : isSelected
+                    ? new Color(0.98f, 0.94f, 0.86f)
+                    : isCumulativeActive
+                        ? new Color(0.88f, 0.82f, 0.76f)
+                        : new Color(0.64f, 0.60f, 0.58f));
             rowVBox.AddChild(descLbl);
 
             var targetCol = level < 3 ? _codexLeftCol : _codexRightCol;
@@ -947,17 +1053,24 @@ public partial class DiegeticMainMenuController : Node
 
     private void StepAscension(int delta, bool wrap)
     {
+        if (_highestClearedAscension < 0)
+            return;
+
+        var maxUnlocked = Match3Balance.MaxUnlockedAscension(_highestClearedAscension);
+        if (maxUnlocked <= 0)
+            return;
+
         var next = _ascension + delta;
         if (wrap)
         {
-            if (next > Match3Keys.MaxAscensionLevel)
+            if (next > maxUnlocked)
                 next = 0;
             else if (next < 0)
-                next = Match3Keys.MaxAscensionLevel;
+                next = maxUnlocked;
         }
         else
         {
-            next = Match3Balance.ClampAscension(next);
+            next = Math.Clamp(next, 0, maxUnlocked);
         }
 
         if (next != _ascension)
@@ -966,7 +1079,9 @@ public partial class DiegeticMainMenuController : Node
 
     private void SelectAscension(int level)
     {
-        _ascension = Match3Balance.ClampAscension(level);
+        var maxUnlocked = Match3Balance.MaxUnlockedAscension(_highestClearedAscension);
+        _ascension = Math.Clamp(level, 0, maxUnlocked);
+        _orreryUnlockBannerTimer = 0f;
         _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, _ascension);
         Match3EffectsController.TargetAscension = _ascension;
         _astrolabeSpinBoost = 1.0f;
@@ -1017,6 +1132,9 @@ public partial class DiegeticMainMenuController : Node
                 if (string.Equals(art.ActionId, "start", StringComparison.Ordinal))
                     continue;
                 if (string.Equals(art.ActionId, "resume", StringComparison.Ordinal) && (!HasActiveRun || !canResume))
+                    continue;
+                if (string.Equals(art.ActionId, "difficulty", StringComparison.Ordinal) &&
+                    (_highestClearedAscension < 0 || (_orreryIntroTimer >= 0f && !_orreryIntroLanded)))
                     continue;
                 if (!art.Root.Visible)
                     continue;
@@ -1344,9 +1462,16 @@ public partial class DiegeticMainMenuController : Node
 
             var isStart = string.Equals(art.ActionId, "start", StringComparison.Ordinal);
             var isQuit = string.Equals(art.ActionId, "quit", StringComparison.Ordinal);
+            var isDiff = string.Equals(art.ActionId, "difficulty", StringComparison.Ordinal);
             if (string.Equals(art.ActionId, "resume", StringComparison.Ordinal))
             {
                 art.Root.Visible = HasActiveRun && canResume && appearEase > 0.04f;
+            }
+            else if (isDiff)
+            {
+                // Brand-new save: Orrery does NOT exist on the desk until first victory (and stays inside the black hole until t=0.50s!)
+                art.Root.Visible = _highestClearedAscension >= 0 && appearEase > 0.04f &&
+                    (_orreryIntroTimer < 0f || _orreryIntroTimer >= 0.50f);
             }
             else if (isStart)
             {
@@ -1381,6 +1506,8 @@ public partial class DiegeticMainMenuController : Node
             var menuPopScale = Mathf.Clamp((menuPose - 0.14f) / 0.45f, 0f, 1f);
             var appearScale = (isStart || isQuit) ? 1f : (0.85f + 0.15f * menuPopScale);
             art.Root.Scale = Vector3.One * (appearScale * (1f + h * 0.065f));
+            if (isDiff && _orreryIntroTimer >= 0f)
+                ApplyOrreryIntroMotion(art);
 
             // Clean AAA diegetic focus:
             // - At rest (01), display ONLY the hero shroud CTA ("掀开天鹅绒 · 开启新局") so zero floating tag boxes clutter the gold velvet hem;
@@ -1541,6 +1668,9 @@ public partial class DiegeticMainMenuController : Node
             scroll.Root.Scale = Vector3.One * (0.28f + 0.72f * ease + scroll.HoverAmount * 0.08f);
             scroll.SealMaterial.EmissionEnergyMultiplier = (scroll.HasSave ? 0.45f : 0.22f) + scroll.HoverAmount * 0.85f;
         }
+
+        if (_orreryIntroTimer >= 0f)
+            UpdateBlackHoleRiftVisuals(dt);
     }
 
     private void UpdateAtmosphericOverlay(float menuPose)
@@ -1551,9 +1681,11 @@ public partial class DiegeticMainMenuController : Node
         _overlayRoot.Visible = alpha > 0.01f;
         _overlayRoot.Modulate = new Color(1f, 1f, 1f, alpha);
 
+        var orreryVisible = _highestClearedAscension >= 0 && (_orreryIntroTimer < 0f || _orreryIntroLanded);
+
         if (_codexBackdrop is not null && GodotObject.IsInstanceValid(_codexBackdrop))
         {
-            var wantCodex = (_codexOpen || AuditForceCodexOpen) && alpha > 0.5f;
+            var wantCodex = (_codexOpen || AuditForceCodexOpen) && orreryVisible && alpha > 0.5f;
             _codexBackdrop.Visible = wantCodex;
             // Cleanly hide background header & footer banners while the 2-page Blood Pact Grimoire is open!
             if (_titleCard is not null && GodotObject.IsInstanceValid(_titleCard))
@@ -1561,12 +1693,261 @@ public partial class DiegeticMainMenuController : Node
             if (_whisperPanel is not null && GodotObject.IsInstanceValid(_whisperPanel))
                 _whisperPanel.Visible = !wantCodex;
             if (_ascDockPanel is not null && GodotObject.IsInstanceValid(_ascDockPanel))
-                _ascDockPanel.Visible = !wantCodex;
+                _ascDockPanel.Visible = !wantCodex && orreryVisible;
             if (_classDockPanel is not null && GodotObject.IsInstanceValid(_classDockPanel))
                 _classDockPanel.Visible = !wantCodex;
+            if (_orreryUnlockBanner is not null && GodotObject.IsInstanceValid(_orreryUnlockBanner))
+            {
+                var showBanner = !wantCodex && _orreryUnlockBannerTimer > 0f && alpha > 0.5f;
+                _orreryUnlockBanner.Visible = showBanner;
+                if (showBanner)
+                {
+                    var bFade = _orreryUnlockBannerTimer < 0.8f ? _orreryUnlockBannerTimer / 0.8f : 1f;
+                    _orreryUnlockBanner.Modulate = new Color(1f, 1f, 1f, bFade);
+                }
+            }
             if (wantCodex)
                 RebuildCodexRows();
         }
+    }
+
+    private void StartOrreryBlackHoleIntro()
+    {
+        if (_rig is null || !GodotObject.IsInstanceValid(_rig.Root))
+            return;
+
+        CleanupBlackHoleRig();
+        _orreryIntroTimer = 0f;
+        _orreryIntroLanded = false;
+        Match3AudioManager.Play(Match3Sfx.ColorBombCharge, 0.82f);
+
+        var diffArt = _rig.Artifacts.Find(static a => string.Equals(a.ActionId, "difficulty", StringComparison.Ordinal));
+        var diffBase = diffArt?.BasePos ?? new Vector3(10.05f, -8.74f, -4.96f);
+
+        _blackHoleRig = new Node3D
+        {
+            Name = "OrreryVoidRift",
+            Position = diffBase + new Vector3(0f, 0f, 2.55f),
+            Scale = Vector3.One * 0.01f
+        };
+        _rig.Root.AddChild(_blackHoleRig);
+
+        // Pitch-black obsidian singularity sphere
+        var coreMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.01f, 0.004f, 0.018f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            RimEnabled = true,
+            Rim = 0.85f,
+            RimTint = 0.9f
+        };
+        var core = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.82f, Height = 1.64f, RadialSegments = 24, Rings = 12 },
+            MaterialOverride = coreMat
+        };
+        _blackHoleRig.AddChild(core);
+
+        // Outer swirling crimson-violet accretion halo
+        _blackHoleOuterRing = new Node3D { Name = "AccretionOuter" };
+        _blackHoleRig.AddChild(_blackHoleOuterRing);
+        var outerMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.95f, 0.16f, 0.34f, 0.92f),
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.22f, 0.42f),
+            EmissionEnergyMultiplier = 3.2f,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled
+        };
+        var outerTorus = new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.92f, OuterRadius = 1.52f, Rings = 28, RingSegments = 12 },
+            MaterialOverride = outerMat,
+            RotationDegrees = new Vector3(72f, 15f, 0f)
+        };
+        _blackHoleOuterRing.AddChild(outerTorus);
+
+        // Inner counter-rotating bright gold-magenta photon ring + orbiting sparks
+        _blackHoleInnerRing = new Node3D { Name = "AccretionInner" };
+        _blackHoleRig.AddChild(_blackHoleInnerRing);
+        var innerMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(1.0f, 0.78f, 0.34f, 0.95f),
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.82f, 0.42f),
+            EmissionEnergyMultiplier = 3.8f,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+        var innerTorus = new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.78f, OuterRadius = 1.02f, Rings = 24, RingSegments = 10 },
+            MaterialOverride = innerMat,
+            RotationDegrees = new Vector3(58f, -24f, 0f)
+        };
+        _blackHoleInnerRing.AddChild(innerTorus);
+
+        var sparkMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(1.0f, 0.88f, 0.56f),
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.72f, 0.34f),
+            EmissionEnergyMultiplier = 4.0f,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+        var sparkMesh = new SphereMesh { Radius = 0.085f, Height = 0.17f, RadialSegments = 8, Rings = 6 };
+        for (var i = 0; i < 12; i++)
+        {
+            var ang = i * MathF.Tau / 12f;
+            var r = 1.15f + (i % 3) * 0.28f;
+            var spark = new MeshInstance3D
+            {
+                Mesh = sparkMesh,
+                MaterialOverride = sparkMat,
+                Position = new Vector3(MathF.Cos(ang) * r, MathF.Sin(ang) * r * 0.55f, MathF.Sin(ang * 2f) * 0.32f)
+            };
+            _blackHoleInnerRing.AddChild(spark);
+        }
+
+        // Desk-surface golden shockwave ring expanding when the Orrery lands
+        _landingShockwaveMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(1.0f, 0.82f, 0.36f, 0f),
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.78f, 0.32f),
+            EmissionEnergyMultiplier = 3.2f,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+        _landingShockwave = new MeshInstance3D
+        {
+            Name = "OrreryLandingShockwave",
+            Mesh = new TorusMesh { InnerRadius = 0.78f, OuterRadius = 0.96f, Rings = 28, RingSegments = 8 },
+            MaterialOverride = _landingShockwaveMat,
+            Position = diffBase + new Vector3(0f, 0f, 0.14f),
+            RotationDegrees = new Vector3(90f, 0f, 0f),
+            Scale = Vector3.One * 0.1f,
+            Visible = false
+        };
+        _rig.Root.AddChild(_landingShockwave);
+    }
+
+    private void ApplyOrreryIntroMotion(GothicStudySceneBuilder.DeskMenuArtifact art)
+    {
+        var t = _orreryIntroTimer;
+        if (t < 0.50f)
+        {
+            art.Root.Visible = false;
+            return;
+        }
+
+        if (t < 1.25f)
+        {
+            // Eject upward out of the black hole then drop cleanly down onto the desk surface
+            var u = (t - 0.50f) / 0.75f;
+            var popArc = MathF.Sin(u * MathF.PI) * 0.85f;
+            var zOffset = Mathf.Lerp(2.55f, 0f, u * u) + popArc;
+            var sc = Mathf.Lerp(0.12f, 1.0f, MathF.Min(1f, u * 1.45f));
+            art.Root.Position = art.BasePos + new Vector3(0f, 0f, zOffset);
+            art.Root.Scale = Vector3.One * sc;
+            art.Root.RotationDegrees = new Vector3(0f, 0f, (1f - u) * 320f);
+            return;
+        }
+
+        // Tactile landing bounce & settle on the desk
+        var bt = t - 1.25f;
+        var bounce = bt < 0.55f ? MathF.Abs(MathF.Sin(bt * 12.5f)) * MathF.Exp(-bt * 5.8f) : 0f;
+        art.Root.Position = art.BasePos + new Vector3(0f, 0f, bounce * 0.42f);
+        var squash = bt < 0.18f ? 1f + MathF.Sin(bt / 0.18f * MathF.PI) * 0.14f : 1f;
+        art.Root.Scale = new Vector3(squash, squash, 1f / MathF.Max(0.86f, squash));
+        art.Root.RotationDegrees = Vector3.Zero;
+    }
+
+    private void UpdateBlackHoleRiftVisuals(float dt)
+    {
+        _orreryIntroTimer += dt;
+        var t = _orreryIntroTimer;
+
+        if (!_orreryIntroLanded && t >= 1.25f)
+        {
+            _orreryIntroLanded = true;
+            _astrolabeSpinBoost = 1.4f;
+            Match3AudioManager.Play(Match3Sfx.AstrolabeTurn, 1.06f);
+            Match3AudioManager.Play(Match3Sfx.LevelUp, 0.96f);
+            if (_orreryUnlockBannerLabel is not null && GodotObject.IsInstanceValid(_orreryUnlockBannerLabel))
+            {
+                var maxUnlocked = Match3Balance.MaxUnlockedAscension(_highestClearedAscension);
+                _orreryUnlockBannerLabel.Text = Match3Loc.FormatForPlatform(string.Format(
+                    CultureInfo.InvariantCulture,
+                    Match3Loc.Tr(_lang, "menu.orrery_unlocked_banner"),
+                    maxUnlocked));
+            }
+            _orreryUnlockBannerTimer = 9.5f;
+        }
+
+        if (_blackHoleRig is not null && GodotObject.IsInstanceValid(_blackHoleRig))
+        {
+            float scale;
+            if (t < 0.50f)
+            {
+                var u = t / 0.50f;
+                scale = (1f - MathF.Pow(1f - u, 3f)) * 1.18f;
+            }
+            else if (t < 1.35f)
+            {
+                scale = 1.18f + 0.08f * MathF.Sin((t - 0.50f) * 14f);
+            }
+            else
+            {
+                var u = Math.Clamp((t - 1.35f) / 0.72f, 0f, 1f);
+                scale = 1.18f * (1f - u * u);
+            }
+
+            _blackHoleRig.Visible = scale > 0.015f;
+            _blackHoleRig.Scale = Vector3.One * MathF.Max(0.01f, scale);
+            if (_blackHoleOuterRing is not null && GodotObject.IsInstanceValid(_blackHoleOuterRing))
+                _blackHoleOuterRing.RotateZ(dt * 4.8f);
+            if (_blackHoleInnerRing is not null && GodotObject.IsInstanceValid(_blackHoleInnerRing))
+                _blackHoleInnerRing.RotateZ(-dt * 7.6f);
+        }
+
+        if (_landingShockwave is not null && GodotObject.IsInstanceValid(_landingShockwave) && _landingShockwaveMat is not null)
+        {
+            if (t >= 1.25f && t < 2.05f)
+            {
+                var u = (t - 1.25f) / 0.80f;
+                _landingShockwave.Visible = true;
+                _landingShockwave.Scale = Vector3.One * (0.45f + u * 3.2f);
+                var col = _landingShockwaveMat.AlbedoColor;
+                col.A = (1f - u) * (1f - u) * 0.88f;
+                _landingShockwaveMat.AlbedoColor = col;
+            }
+            else
+            {
+                _landingShockwave.Visible = false;
+            }
+        }
+
+        if (t >= 2.20f)
+        {
+            CleanupBlackHoleRig();
+            _orreryIntroTimer = -1f;
+        }
+    }
+
+    private void CleanupBlackHoleRig()
+    {
+        if (_blackHoleRig is not null && GodotObject.IsInstanceValid(_blackHoleRig))
+            _blackHoleRig.QueueFree();
+        _blackHoleRig = null;
+        _blackHoleOuterRing = null;
+        _blackHoleInnerRing = null;
+        if (_landingShockwave is not null && GodotObject.IsInstanceValid(_landingShockwave))
+            _landingShockwave.QueueFree();
+        _landingShockwave = null;
+        _landingShockwaveMat = null;
     }
 
     private static ImageTexture CreateTopVignetteTexture()
@@ -1615,6 +1996,15 @@ public partial class DiegeticMainMenuController : Node
                 CultureInfo.InvariantCulture,
                 Match3Loc.Tr(_lang, "menu.codex.btn"),
                 _ascension);
+        }
+
+        if (_orreryUnlockBannerLabel is not null && GodotObject.IsInstanceValid(_orreryUnlockBannerLabel))
+        {
+            var maxUnlocked = Match3Balance.MaxUnlockedAscension(_highestClearedAscension);
+            _orreryUnlockBannerLabel.Text = Match3Loc.FormatForPlatform(string.Format(
+                CultureInfo.InvariantCulture,
+                Match3Loc.Tr(_lang, "menu.orrery_unlocked_banner"),
+                maxUnlocked));
         }
 
         if (_rig is not null)

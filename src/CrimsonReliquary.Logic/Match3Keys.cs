@@ -213,6 +213,8 @@ public static class Match3Keys
     public const string BattlePendingLevelUps = "battle.pending_level_ups";
     public const string BattleXpPickupSeq = "battle.xp_pickup_seq";
     public const string BattleGoldPickupSeq = "battle.gold_pickup_seq";
+    public const string BattleTotalGoldEarned = "battle.total_gold_earned";
+    public const string BattleTotalXpEarned = "battle.total_xp_earned";
     public const string BattleLevelUpSeq = "battle.level_up_seq";
     public const string BattleNextDropId = "battle.next_drop_id";
     public const string BattleDropsJson = "battle.drops_json";
@@ -248,6 +250,7 @@ public static class Match3Keys
     public const string SystemAscensionKey = "match3.ascension";
     public const string SystemOnboardingDismissedKey = "match3.onboarding_dismissed";
     public const string SystemHighestClearedAscensionKey = "match3.highest_cleared_ascension";
+    public const string SystemOrreryIntroPendingKey = "match3.orrery_intro_pending";
     public const string SystemStarterClassKey = "match3.starter_class";
     public const string SystemDailyModeKey = "match3.daily_mode";
     public const string SystemFeatsJsonKey = "match3.feats_json";
