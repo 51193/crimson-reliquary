@@ -73,15 +73,13 @@ public partial class Match3Hud : CanvasLayer
     private Label _draftHeaderLabel = null!;
     private HBoxContainer _draftCardsBox = null!;
 
-    // Pre-Run Theme Ban Preparation modal (AAA Gothic Grimoire War-Table: 5 Core + 4 Support vs 5 Wax-Sealed)
+    // Pre-Run Theme Ban Preparation modal (AAA Gothic Grimoire War-Table: Core & Support Columns, Sealed at Bottom)
     private ColorRect _prepOverlay = null!;
     private Label _prepTitleLabel = null!;
-    private Label _prepActiveCoreTitle = null!;
-    private Label _prepActiveSupportTitle = null!;
-    private Label _prepBannedTitle = null!;
-    private GridContainer _prepActiveCoreBox = null!;
-    private GridContainer _prepActiveSupportBox = null!;
-    private GridContainer _prepBannedBox = null!;
+    private Label _prepCoreTitle = null!;
+    private Label _prepSupportTitle = null!;
+    private VBoxContainer _prepCoreBox = null!;
+    private VBoxContainer _prepSupportBox = null!;
     private VBoxContainer _prepInspectorBox = null!;
     private Button _prepRerollBtn = null!;
     private Button _prepBeginBtn = null!;
@@ -593,7 +591,7 @@ public partial class Match3Hud : CanvasLayer
         _prepOverlay.AddChild(center);
 
         // Outer bound leather-walnut & burnished-gold Grimoire Folio frame
-        var outerFrame = new PanelContainer { CustomMinimumSize = new Vector2(1188, 692) };
+        var outerFrame = new PanelContainer { CustomMinimumSize = new Vector2(1188, 708) };
         outerFrame.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
             new Color(0.092f, 0.038f, 0.044f, 0.98f),
             GothicUiTheme.BurnishedGold,
@@ -663,50 +661,59 @@ public partial class Match3Hud : CanvasLayer
             Color = new Color(0.76f, 0.58f, 0.28f, 0.48f)
         });
 
-        // Two-Page Open Grimoire Spread (Left Illustrated Relic Cards | Center Spine | Right Illuminated Inspector)
+        // Two-Page Open Grimoire Spread (Left 2-Column Core & Support Trees | Center Spine | Right Illuminated Inspector)
         var columns = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 12);
         rootBox.AddChild(columns);
 
-        var leftCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.62f };
-        leftCol.AddThemeConstantOverride("separation", 7);
+        var leftCol = new HBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            SizeFlagsStretchRatio = 1.62f
+        };
+        leftCol.AddThemeConstantOverride("separation", 12);
         columns.AddChild(leftCol);
 
-        _prepActiveCoreTitle = new Label();
-        _prepActiveCoreTitle.AddThemeFontSizeOverride("font_size", 13);
-        _prepActiveCoreTitle.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
-        leftCol.AddChild(_prepActiveCoreTitle);
-
-        _prepActiveCoreBox = new GridContainer { Columns = 3 };
-        _prepActiveCoreBox.AddThemeConstantOverride("h_separation", 8);
-        _prepActiveCoreBox.AddThemeConstantOverride("v_separation", 8);
-        leftCol.AddChild(_prepActiveCoreBox);
-
-        _prepActiveSupportTitle = new Label();
-        _prepActiveSupportTitle.AddThemeFontSizeOverride("font_size", 13);
-        _prepActiveSupportTitle.AddThemeColorOverride("font_color", new Color(0.68f, 0.88f, 0.98f));
-        leftCol.AddChild(_prepActiveSupportTitle);
-
-        _prepActiveSupportBox = new GridContainer { Columns = 2 };
-        _prepActiveSupportBox.AddThemeConstantOverride("h_separation", 8);
-        _prepActiveSupportBox.AddThemeConstantOverride("v_separation", 7);
-        leftCol.AddChild(_prepActiveSupportBox);
-
-        leftCol.AddChild(new ColorRect
+        var coreCol = new VBoxContainer
         {
-            CustomMinimumSize = new Vector2(0, 1),
-            Color = new Color(0.68f, 0.24f, 0.26f, 0.42f)
-        });
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        coreCol.AddThemeConstantOverride("separation", 6);
+        leftCol.AddChild(coreCol);
 
-        _prepBannedTitle = new Label();
-        _prepBannedTitle.AddThemeFontSizeOverride("font_size", 13);
-        _prepBannedTitle.AddThemeColorOverride("font_color", new Color(0.92f, 0.42f, 0.44f));
-        leftCol.AddChild(_prepBannedTitle);
+        _prepCoreTitle = new Label();
+        _prepCoreTitle.AddThemeFontSizeOverride("font_size", 13);
+        _prepCoreTitle.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
+        coreCol.AddChild(_prepCoreTitle);
 
-        _prepBannedBox = new GridContainer { Columns = 3 };
-        _prepBannedBox.AddThemeConstantOverride("h_separation", 8);
-        _prepBannedBox.AddThemeConstantOverride("v_separation", 7);
-        leftCol.AddChild(_prepBannedBox);
+        _prepCoreBox = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        _prepCoreBox.AddThemeConstantOverride("separation", 6);
+        coreCol.AddChild(_prepCoreBox);
+
+        var supportCol = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        supportCol.AddThemeConstantOverride("separation", 6);
+        leftCol.AddChild(supportCol);
+
+        _prepSupportTitle = new Label();
+        _prepSupportTitle.AddThemeFontSizeOverride("font_size", 13);
+        _prepSupportTitle.AddThemeColorOverride("font_color", new Color(0.68f, 0.88f, 0.98f));
+        supportCol.AddChild(_prepSupportTitle);
+
+        _prepSupportBox = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        _prepSupportBox.AddThemeConstantOverride("separation", 6);
+        supportCol.AddChild(_prepSupportBox);
 
         // Sculpted Book-Spine Gutter separating Left War-Table Cards from Right Illuminated Folio
         var spine = new VBoxContainer
@@ -798,9 +805,6 @@ public partial class Match3Hud : CanvasLayer
     {
         var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
         _prepTitleLabel.Text = Match3Loc.Tr(_lang, "prep.title");
-        _prepActiveCoreTitle.Text = Match3Loc.Tr(_lang, "prep.active_core");
-        _prepActiveSupportTitle.Text = Match3Loc.Tr(_lang, "prep.active_support");
-        _prepBannedTitle.Text = Match3Loc.Tr(_lang, "prep.banned");
         _prepBeginBtn.Text = Match3Loc.Tr(_lang, "prep.begin");
 
         if (isDaily)
@@ -819,26 +823,81 @@ public partial class Match3Hud : CanvasLayer
             _prepRerollBtn.Disabled = true;
         }
 
-        foreach (var c in _prepActiveCoreBox.GetChildren()) c.QueueFree();
-        foreach (var c in _prepActiveSupportBox.GetChildren()) c.QueueFree();
-        foreach (var c in _prepBannedBox.GetChildren()) c.QueueFree();
+        foreach (var c in _prepCoreBox.GetChildren()) c.QueueFree();
+        foreach (var c in _prepSupportBox.GetChildren()) c.QueueFree();
         foreach (var c in _prepInspectorBox.GetChildren()) c.QueueFree();
+
+        var activeCore = new List<TalentThemeDefinition>(8);
+        var bannedCore = new List<TalentThemeDefinition>(4);
+        var activeSupport = new List<TalentThemeDefinition>(6);
+        var bannedSupport = new List<TalentThemeDefinition>(4);
 
         foreach (var theme in TalentCatalog.AllThemes)
         {
             var isBanned = bans.IsThemeBanned(theme.Id);
-            var isHome = string.Equals(theme.Id, homeThemeId, StringComparison.Ordinal);
-            var isSelected = string.Equals(theme.Id, _selectedPrepThemeId, StringComparison.Ordinal);
-            var card = BuildPrepThemeMedallionCard(theme, isEn, isBanned, isHome, isSelected);
-            if (isBanned)
-                _prepBannedBox.AddChild(card);
-            else if (theme.Category == ThemeCategory.Core)
-                _prepActiveCoreBox.AddChild(card);
+            if (theme.Category == ThemeCategory.Core)
+            {
+                if (isBanned)
+                    bannedCore.Add(theme);
+                else if (string.Equals(theme.Id, homeThemeId, StringComparison.Ordinal))
+                    activeCore.Insert(0, theme);
+                else
+                    activeCore.Add(theme);
+            }
             else
-                _prepActiveSupportBox.AddChild(card);
+            {
+                if (isBanned)
+                    bannedSupport.Add(theme);
+                else
+                    activeSupport.Add(theme);
+            }
         }
 
+        _prepCoreTitle.Text = string.Format(
+            CultureInfo.InvariantCulture,
+            Match3Loc.Tr(_lang, "prep.core_col"),
+            activeCore.Count,
+            bannedCore.Count);
+        _prepSupportTitle.Text = string.Format(
+            CultureInfo.InvariantCulture,
+            Match3Loc.Tr(_lang, "prep.support_col"),
+            activeSupport.Count,
+            bannedSupport.Count);
+
+        PopulatePrepColumn(_prepCoreBox, activeCore, bannedCore, homeThemeId, isEn);
+        PopulatePrepColumn(_prepSupportBox, activeSupport, bannedSupport, homeThemeId, isEn);
+
         BuildPrepThemeInspector(bans, homeThemeId, isEn);
+    }
+
+    private void PopulatePrepColumn(
+        VBoxContainer container,
+        List<TalentThemeDefinition> activeThemes,
+        List<TalentThemeDefinition> bannedThemes,
+        string homeThemeId,
+        bool isEn)
+    {
+        foreach (var theme in activeThemes)
+        {
+            var isHome = string.Equals(theme.Id, homeThemeId, StringComparison.Ordinal);
+            var isSelected = string.Equals(theme.Id, _selectedPrepThemeId, StringComparison.Ordinal);
+            container.AddChild(BuildPrepThemeMedallionCard(theme, isEn, isBanned: false, isHome, isSelected));
+        }
+
+        if (activeThemes.Count > 0 && bannedThemes.Count > 0)
+        {
+            container.AddChild(new ColorRect
+            {
+                CustomMinimumSize = new Vector2(0, 1),
+                Color = new Color(0.72f, 0.22f, 0.26f, 0.48f)
+            });
+        }
+
+        foreach (var theme in bannedThemes)
+        {
+            var isSelected = string.Equals(theme.Id, _selectedPrepThemeId, StringComparison.Ordinal);
+            container.AddChild(BuildPrepThemeMedallionCard(theme, isEn, isBanned: true, isHome: false, isSelected));
+        }
     }
 
     private Button BuildPrepThemeMedallionCard(
@@ -863,7 +922,7 @@ public partial class Match3Hud : CanvasLayer
         hovStyle.BgColor = bgCol.Lightened(0.08f);
         hovStyle.BorderColor = GothicUiTheme.BrightGold;
 
-        var cardHeight = isBanned ? 50 : (theme.Category == ThemeCategory.Core ? 66 : 54);
+        const int cardHeight = 56;
         var btn = new Button
         {
             Text = string.Empty,
@@ -895,21 +954,45 @@ public partial class Match3Hud : CanvasLayer
         row.AddThemeConstantOverride("separation", 9);
         pad.AddChild(row);
 
-        var iconPx = isBanned ? 28 : (theme.Category == ThemeCategory.Core ? 42 : 34);
+        const int iconPx = 36;
         var iconTex = GothicCharacterFactory.LoadSpriteTexture(theme.IconKey);
         if (iconTex is not null)
         {
+            var iconHolder = new Control
+            {
+                CustomMinimumSize = new Vector2(iconPx, iconPx),
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
             var iconRect = new TextureRect
             {
                 Texture = iconTex,
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                CustomMinimumSize = new Vector2(iconPx, iconPx),
-                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
-                Modulate = isBanned ? new Color(0.56f, 0.40f, 0.44f, 0.72f) : Colors.White,
+                Modulate = isBanned ? new Color(0.50f, 0.34f, 0.38f, 0.68f) : Colors.White,
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
-            row.AddChild(iconRect);
+            iconRect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            iconHolder.AddChild(iconRect);
+
+            if (isBanned)
+            {
+                var crossOverlay = new Label
+                {
+                    Text = "✕",
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                };
+                crossOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+                crossOverlay.AddThemeFontSizeOverride("font_size", 24);
+                crossOverlay.AddThemeColorOverride("font_color", new Color(0.96f, 0.24f, 0.28f, 0.92f));
+                crossOverlay.AddThemeColorOverride("font_outline_color", new Color(0.10f, 0.02f, 0.03f, 0.95f));
+                crossOverlay.AddThemeConstantOverride("outline_size", 4);
+                iconHolder.AddChild(crossOverlay);
+            }
+
+            row.AddChild(iconHolder);
         }
 
         var textCol = new VBoxContainer
@@ -932,10 +1015,10 @@ public partial class Match3Hud : CanvasLayer
             ClipText = true,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        nameLbl.AddThemeFontSizeOverride("font_size", isBanned ? 12 : 13);
+        nameLbl.AddThemeFontSizeOverride("font_size", 13);
         nameLbl.AddThemeColorOverride("font_color", isSelected
             ? GothicUiTheme.BrightGold
-            : (isBanned ? new Color(0.76f, 0.52f, 0.56f) : GothicUiTheme.ParchmentIvory));
+            : (isBanned ? new Color(0.78f, 0.50f, 0.54f) : GothicUiTheme.ParchmentIvory));
         topLine.AddChild(nameLbl);
 
         if (isHome && !isBanned)
@@ -961,18 +1044,17 @@ public partial class Match3Hud : CanvasLayer
             topLine.AddChild(sealBadge);
         }
 
-        if (!isBanned)
+        var sumLbl = new Label
         {
-            var sumLbl = new Label
-            {
-                Text = isEn ? theme.SummaryEn : theme.SummaryZh,
-                ClipText = true,
-                MouseFilter = Control.MouseFilterEnum.Ignore
-            };
-            sumLbl.AddThemeFontSizeOverride("font_size", 11);
-            sumLbl.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
-            textCol.AddChild(sumLbl);
-        }
+            Text = isEn ? theme.SummaryEn : theme.SummaryZh,
+            ClipText = true,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        sumLbl.AddThemeFontSizeOverride("font_size", 11);
+        sumLbl.AddThemeColorOverride("font_color", isBanned
+            ? new Color(0.58f, 0.38f, 0.42f)
+            : GothicUiTheme.MutedParchment);
+        textCol.AddChild(sumLbl);
 
         return btn;
     }
