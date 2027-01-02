@@ -27,10 +27,12 @@ public sealed class BalanceRegressionTests
         var battle = host.Runtime.SessionManager.ForegroundSession!.FindByName(Match3Keys.BattleEntityName)!;
         StartBattleWithAugments(battle, ["active_time_freeze"]);
 
-        var castRes = battle.InvokeStrategy(
-            Match3Keys.AugmentCastSkillActive,
-            JsonSerializer.Serialize(new CastSkillRequest("active_time_freeze")));
-        Assert.Equal("\"ok\"", castRes?.ToString());
+        // Place an enemy so the autonomous timed relic fires immediately on frame tick.
+        var foe = BattleRules.CreateEnemy(id: 1, stage: 2, overrideX: 4.5f, overrideY: 0f);
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([foe]));
+
+        host.DriveFrame(0.05);
+
         Assert.True(battle.GetData<float>(Match3Keys.AugmentsFreezeTimer) > 5.0f);
         Assert.True(battle.GetData<float>(Match3Keys.AugmentsFreezeDamageMult) > 1.3f);
 
@@ -477,41 +479,32 @@ public sealed class BalanceRegressionTests
     }
 
     [Fact]
-    public void AutoCastActiveSkills_TriggersSmartlyAndRespectsToggle()
+    public void TimedRelics_TriggerAutomaticallyOnCooldownForBattlefieldAndRandomBoardCells()
     {
-        using var host = CreateBattleHost("autocast-test-seed");
+        using var host = CreateBattleHost("timed-relic-test-seed");
         var session = host.Runtime.SessionManager.ForegroundSession!;
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
 
-        StartBattleWithAugments(battle, ["active_shockwave"]);
-        Assert.True(battle.TryGetData<bool>(Match3Keys.BattleAutoCastSkills, out var autoCastOn) && autoCastOn);
+        StartBattleWithAugments(battle, ["active_shockwave", "active_pinpoint_bomb"]);
 
-        // Place an enemy within close threat range (2.5 <= 3.2): smart auto-cast should fire shockwave automatically!
-        var closeEnemy = BattleRules.CreateEnemy(id: 50, stage: 2, overrideX: 2.5f, overrideY: 0f);
-        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([closeEnemy]));
+        // Place an enemy so battlefield relic fires automatically and knocks it back.
+        var enemy = BattleRules.CreateEnemy(id: 50, stage: 2, overrideX: 2.5f, overrideY: 0f);
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([enemy]));
 
+        // Frame 1: shockwave triggers on the battlefield and resets cooldown.
+        host.DriveFrame(0.05);
+        // Frame 2: pinpoint bomb triggers on a random valid board cell and resets cooldown.
         host.DriveFrame(0.05);
 
         var skillsAfter = AugmentCatalog.DeserializeActiveSkills(
             battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson, out var skillsAfterJson) ? skillsAfterJson : null);
-        Assert.Single(skillsAfter);
-        Assert.True(skillsAfter[0].CooldownRemaining > 5f, "Auto-cast shockwave should have fired and entered cooldown.");
+        Assert.Equal(2, skillsAfter.Count);
+        Assert.True(skillsAfter[0].CooldownRemaining > 5f, "Timed shockwave relic should have fired and entered cooldown.");
+        Assert.True(skillsAfter[1].CooldownRemaining > 5f, "Timed pinpoint bomb relic should have fired on a random board tile and entered cooldown.");
+
         var enemiesAfter = BattleRules.DeserializeEnemies(
             battle.TryGetData<string>(Match3Keys.BattleEnemiesJson, out var enemiesAfterJson) ? enemiesAfterJson : null);
-        Assert.True(enemiesAfter[0].Distance > 4.0f, "Auto-cast shockwave should have knocked the close enemy back.");
-
-        // Toggle Auto-Cast OFF, reset cooldown, place close enemy again: must NOT auto-fire while manual!
-        battle.InvokeStrategy(Match3Keys.BattleToggleAutoCastActive);
-        Assert.False(battle.TryGetData<bool>(Match3Keys.BattleAutoCastSkills, out var autoCastOff) && autoCastOff);
-        skillsAfter[0].CooldownRemaining = 0f;
-        battle.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skillsAfter));
-        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([BattleRules.CreateEnemy(id: 51, stage: 2, overrideX: 2.5f, overrideY: 0f)]));
-
-        host.DriveFrame(0.05);
-
-        var skillsManual = AugmentCatalog.DeserializeActiveSkills(
-            battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson, out var skillsManualJson) ? skillsManualJson : null);
-        Assert.Equal(0f, skillsManual[0].CooldownRemaining, precision: 3);
+        Assert.True(enemiesAfter[0].Distance > 4.0f, "Timed shockwave relic should have knocked the enemy back.");
     }
 
     [Fact]
@@ -735,14 +728,12 @@ public sealed class BalanceRegressionTests
         world.RegisterStrategy(() => new BattleStartActiveStrategy());
         world.RegisterStrategy(() => new BattleReturnMenuActiveStrategy());
         world.RegisterStrategy(() => new BattleTogglePauseActiveStrategy());
-        world.RegisterStrategy(() => new BattleToggleAutoCastActiveStrategy());
         world.RegisterStrategy(() => new BattleEnterEndlessActiveStrategy());
         world.RegisterStrategy(() => new BattleOpenPrepActiveStrategy());
         world.RegisterStrategy(() => new BattlePrepRerollBansActiveStrategy());
         world.RegisterStrategy(() => new BattlePrepConfirmActiveStrategy());
         world.RegisterStrategy(() => new AugmentPickActiveStrategy());
         world.RegisterStrategy(() => new AugmentRerollActiveStrategy());
-        world.RegisterStrategy(() => new AugmentCastSkillActiveStrategy());
         world.RegisterStrategy(() => new ShopBuyActiveStrategy());
         world.RegisterStrategy(() => new ShopRerollActiveStrategy());
         world.RegisterStrategy(() => new ShopToggleLockActiveStrategy());
@@ -775,13 +766,13 @@ public sealed class BalanceRegressionTests
         foreach (var id in augmentIds)
         {
             var def = AugmentCatalog.Find(id);
-            if (def is { IsActiveSkill: true })
+            if (def is { IsTimedTrigger: true })
             {
                 skills.Add(new ActiveSkillSlotState
                 {
                     SkillId = def.Id,
                     CooldownRemaining = 0f,
-                    MaxCooldown = Math.Max(2f, def.ActiveCooldown * stats.CooldownMultiplier)
+                    MaxCooldown = Math.Max(2f, def.TriggerCooldown * stats.CooldownMultiplier)
                 });
             }
         }

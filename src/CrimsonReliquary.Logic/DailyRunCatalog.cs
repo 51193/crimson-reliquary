@@ -84,8 +84,8 @@ public static class DailyRunCatalog
             Id: "crimson_haste",
             NameEn: "Crimson Haste",
             NameZh: "猩红迅捷",
-            DescEn: "Active Skills -30% Cooldown · Enemies +12% faster",
-            DescZh: "主动技能冷却 -30% · 魔物移速 +12%",
+            DescEn: "Timed Relics -30% Cooldown · Enemies +12% faster",
+            DescZh: "定时遗物冷却 -30% · 魔物移速 +12%",
             Ascension: 3,
             EnemySpeedMult: 1.12f,
             CooldownReduction: 0.30f)

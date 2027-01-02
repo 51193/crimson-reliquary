@@ -386,7 +386,7 @@ public sealed class Match3SessionIntegrationTests
     }
 
     [Fact]
-    public void AugmentCastSkill_WhenBoardRejectsOutOfBoundsTarget_DoesNotConsumeCooldown_AndVisualBarrierNotSerialized()
+    public void BoardApplySkill_RejectsOutOfBoundsTarget_AndVisualBarrierNotSerialized()
     {
         var fs = new SafeInMemoryFileSystem();
         using var host = CreateMatch3Host(includeBattle: true, fs: fs);
@@ -394,22 +394,12 @@ public sealed class Match3SessionIntegrationTests
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
         var board = session.FindByName(Match3Keys.BoardEntityName)!;
 
-        // Start battle, equip pinpoint bomb with 0 cooldown, and target an out-of-bounds cell.
+        // Start battle and invoke BoardApplySkillActive with an out-of-bounds cell: must fail cleanly.
         battle.InvokeStrategy(Match3Keys.BattleStartActive, "{}");
-        var skills = new List<ActiveSkillSlotState>
-        {
-            new() { SkillId = "active_pinpoint_bomb", CooldownRemaining = 0f, MaxCooldown = 12f }
-        };
-        battle.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skills));
-
-        var castResult = battle.InvokeStrategy(
-            Match3Keys.AugmentCastSkillActive,
-            new CastSkillRequest("active_pinpoint_bomb", -1, -1));
-        Assert.True(ActiveStrategyResults.TryGetError(castResult, out _));
-
-        var afterSkills = AugmentCatalog.DeserializeActiveSkills(
-            battle.GetData<string>(Match3Keys.AugmentsActiveSkillsJson));
-        Assert.Equal(0f, afterSkills[0].CooldownRemaining);
+        var res = board.InvokeStrategy(
+            Match3Keys.BoardApplySkillActive,
+            new BoardSkillRequest("active_pinpoint_bomb", -1, -1));
+        Assert.True(ActiveStrategyResults.TryGetError(res, out _));
 
         // Transient visual barrier must stay in memory and never leak into persisted snd_scene.json.
         board.SetTransient(Match3Keys.BoardVisualBarrierEnabled, true);
@@ -510,14 +500,12 @@ public sealed class Match3SessionIntegrationTests
         world.RegisterStrategy(() => new BattleStartActiveStrategy());
         world.RegisterStrategy(() => new BattleReturnMenuActiveStrategy());
         world.RegisterStrategy(() => new BattleTogglePauseActiveStrategy());
-        world.RegisterStrategy(() => new BattleToggleAutoCastActiveStrategy());
         world.RegisterStrategy(() => new BattleEnterEndlessActiveStrategy());
         world.RegisterStrategy(() => new BattleOpenPrepActiveStrategy());
         world.RegisterStrategy(() => new BattlePrepRerollBansActiveStrategy());
         world.RegisterStrategy(() => new BattlePrepConfirmActiveStrategy());
         world.RegisterStrategy(() => new AugmentPickActiveStrategy());
         world.RegisterStrategy(() => new AugmentRerollActiveStrategy());
-        world.RegisterStrategy(() => new AugmentCastSkillActiveStrategy());
         world.RegisterStrategy(() => new ShopBuyActiveStrategy());
         world.RegisterStrategy(() => new ShopRerollActiveStrategy());
         world.RegisterStrategy(() => new ShopToggleLockActiveStrategy());

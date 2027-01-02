@@ -15,9 +15,6 @@ namespace CrimsonReliquary.Logic.Strategies;
 /// <summary>JSON payload for picking one Hextech augment from the current draft.</summary>
 public sealed record AugmentPickRequest(string AugmentId);
 
-/// <summary>JSON payload for casting an equipped active skill.</summary>
-public sealed record CastSkillRequest(string SkillId, int TargetX = -1, int TargetY = -1);
-
 /// <summary>
 ///     2D Blood-Moon Gothic Cathedral battle orchestration strategy. Drives the 3-chapter
 ///     9-stage campaign (+ Endless), Sanctum Shield HP, 6 Vampire-Survivors-style weapons
@@ -904,13 +901,10 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             return;
         }
 
-        // 5b. Mouse-Only Ergonomic Smart Auto-Cast for Active Skills (enabled by default, toggleable via HUD button!)
-        var autoCastEnabled = !entity.ContainsData(Match3Keys.BattleAutoCastSkills) ||
-            BattleDataReader.ReadBool(entity, Match3Keys.BattleAutoCastSkills);
-        if (autoCastEnabled && skills.Count > 0 && enemies.Count > 0 &&
-            string.Equals(boardPhase, Match3Keys.PhaseReady, StringComparison.Ordinal))
+        // 5b. Autonomous Periodic Timed Relic Triggers (randomly targets valid board cells on cooldown!)
+        if (skills.Count > 0 && enemies.Count > 0)
         {
-            TryAutoCastReadySkill(entity, board, enemies, skills);
+            TryTriggerReadyTimedRelics(entity, board, boardPhase, enemies, skills, stats);
         }
 
         // 6. Check Stage Clear -> Wait for ALL Match-3 cascades, falling physics, and scoring to settle -> Open Black Market Shop!
@@ -1610,7 +1604,6 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.AugmentsDraftSeedCounter, 0);
         entity.SetData(Match3Keys.AugmentsPendingAfterShop, false);
         entity.SetData(Match3Keys.BattlePaused, false);
-        entity.SetData(Match3Keys.BattleAutoCastSkills, true);
 
         if (started && board is not null)
         {
@@ -1736,8 +1729,6 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             entity.SetData(Match3Keys.BattleShopOffersKey, ShopOfferList.Empty);
         if (!entity.ContainsData(Match3Keys.AugmentsSlotRerollsJson))
             entity.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
-        if (!entity.ContainsData(Match3Keys.BattleAutoCastSkills))
-            entity.SetData(Match3Keys.BattleAutoCastSkills, true);
         if (!entity.ContainsData(Match3Keys.BattleXpToNext))
             entity.SetData(Match3Keys.BattleXpToNext, BattleRules.XpRequiredForLevel(Math.Max(1, BattleDataReader.ReadInt(entity, Match3Keys.BattleLevel, 1))));
         if (!entity.ContainsData(Match3Keys.BattleLevel))
@@ -1898,16 +1889,16 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 break;
         }
 
-        // Equip active skill if applicable & sync cooldown haste across all equipped active skills
+        // Register timed relic trigger if applicable & sync cooldown haste across all acquired timed relics
         var skills = AugmentCatalog.DeserializeActiveSkills(BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
-        if (node.IsActiveSkill && skills.Count < AugmentCatalog.MaxActiveSkillSlots &&
+        if (node.IsTimedTrigger &&
             !skills.Exists(s => string.Equals(s.SkillId, node.Id, StringComparison.Ordinal)))
         {
             skills.Add(new ActiveSkillSlotState
             {
                 SkillId = node.Id,
                 CooldownRemaining = 0f,
-                MaxCooldown = Math.Max(2f, node.ActiveCooldown * stats.CooldownMultiplier)
+                MaxCooldown = Math.Max(2f, node.TriggerCooldown * stats.CooldownMultiplier)
             });
         }
         else
@@ -1916,7 +1907,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             {
                 var skillNode = TalentCatalog.FindNode(slot.SkillId);
                 if (skillNode is not null)
-                    slot.MaxCooldown = Math.Max(2f, skillNode.ActiveCooldown * stats.CooldownMultiplier);
+                    slot.MaxCooldown = Math.Max(2f, skillNode.TriggerCooldown * stats.CooldownMultiplier);
             }
         }
 
@@ -1942,113 +1933,131 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         if (evolvedCount >= 3) TryUnlockFeat(entity, ctx, "triple_evolve");
     }
 
-    private static void TryAutoCastReadySkill(
+    private static void TryTriggerReadyTimedRelics(
         ISndEntity battle,
         ISndEntity? board,
+        string? boardPhase,
         List<BattleEnemyState> enemies,
-        List<ActiveSkillSlotState> skills)
+        List<ActiveSkillSlotState> skills,
+        AugmentBuildStats stats)
     {
-        var minDist = float.MaxValue;
-        var hasBoss = false;
-        foreach (var e in enemies)
-        {
-            if (e.Distance < minDist)
-                minDist = e.Distance;
-            if (e.IsBoss)
-                hasBoss = true;
-        }
-
-        var lockedCount = board is not null ? CountLockedTiles(board) : 0;
+        var boardReady = board is not null
+            && board.HasActiveStrategy(Match3Keys.BoardApplySkillActive)
+            && string.Equals(boardPhase, Match3Keys.PhaseReady, StringComparison.Ordinal);
+        var changed = false;
+        var boardTriggeredThisTick = false;
 
         foreach (var slot in skills)
         {
             if (slot.CooldownRemaining > 0.05f)
                 continue;
 
-            var shouldCast = false;
+            var def = AugmentCatalog.Find(slot.SkillId);
+            if (def is null)
+                continue;
+
             var tx = -1;
             var ty = -1;
+            var fired = false;
 
             switch (slot.SkillId)
             {
                 case "active_shockwave":
-                    shouldCast = minDist <= 3.2f;
+                    var shockAsc = Match3Balance.ClampAscension(BattleDataReader.ReadInt(battle, Match3Keys.BattleAscension));
+                    BattleRules.KnockbackAll(enemies, 3.5f, ascension: shockAsc);
+                    battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies(enemies));
+                    battle.SetData(Match3Keys.AugmentsFreezeTimer, Math.Max(BattleDataReader.ReadFloat(battle, Match3Keys.AugmentsFreezeTimer), 1.5f));
+                    fired = true;
                     break;
+
                 case "active_time_freeze":
-                    shouldCast = minDist <= 3.5f || enemies.Count >= 6 || hasBoss;
+                    battle.SetData(Match3Keys.AugmentsFreezeTimer, Math.Max(BattleDataReader.ReadFloat(battle, Match3Keys.AugmentsFreezeTimer), 5.5f));
+                    battle.SetData(Match3Keys.AugmentsFreezeDamageMult, 1.40f);
+                    fired = true;
                     break;
-                case "active_chaos_shuffle":
-                    shouldCast = lockedCount >= 2 || enemies.Count >= 4;
-                    break;
+
                 case "active_pinpoint_bomb":
                 case "active_cross_laser":
-                    if (board is not null && (lockedCount > 0 || enemies.Count >= 3 || hasBoss))
+                case "active_prism_forge":
+                    if (boardReady && !boardTriggeredThisTick && board is not null)
                     {
-                        (tx, ty) = PickSmartBoardTarget(board, preferLockedCluster: true);
-                        shouldCast = tx >= 0 && ty >= 0;
+                        (tx, ty) = PickRandomBoardTile(board, preferPlainGem: string.Equals(slot.SkillId, "active_prism_forge", StringComparison.Ordinal));
+                        if (tx >= 0 && ty >= 0)
+                        {
+                            var res = board.InvokeStrategy(
+                                Match3Keys.BoardApplySkillActive,
+                                new BoardSkillRequest(slot.SkillId, tx, ty));
+                            if (!ActiveStrategyResults.TryGetError(res, out _))
+                            {
+                                fired = true;
+                                boardTriggeredThisTick = true;
+                            }
+                        }
                     }
                     break;
-                case "active_prism_forge":
-                    if (board is not null && (enemies.Count >= 2 || hasBoss))
+
+                case "active_chaos_shuffle":
+                    if (boardReady && !boardTriggeredThisTick && board is not null)
                     {
-                        (tx, ty) = PickSmartBoardTarget(board, preferLockedCluster: false);
-                        shouldCast = tx >= 0 && ty >= 0;
+                        var res = board.InvokeStrategy(
+                            Match3Keys.BoardApplySkillActive,
+                            new BoardSkillRequest(slot.SkillId, -1, -1));
+                        if (!ActiveStrategyResults.TryGetError(res, out _))
+                        {
+                            fired = true;
+                            boardTriggeredThisTick = true;
+                        }
                     }
                     break;
             }
 
-            if (!shouldCast)
+            if (!fired)
                 continue;
 
-            battle.InvokeStrategy(
-                Match3Keys.AugmentCastSkillActive,
-                JsonSerializer.Serialize(new CastSkillRequest(slot.SkillId, tx, ty)));
-            return;
+            slot.MaxCooldown = Math.Max(2f, def.TriggerCooldown * stats.CooldownMultiplier);
+            slot.CooldownRemaining = slot.MaxCooldown;
+            changed = true;
+
+            if (Match3Telemetry.HasListeners)
+            {
+                Match3Telemetry.Emit("timed_relic_triggered", new Dictionary<string, object?>
+                {
+                    ["skill_id"] = def.Id,
+                    ["target_x"] = tx,
+                    ["target_y"] = ty,
+                    ["enemies_count"] = enemies.Count
+                }, BattleDataReader.ReadInt(battle, Match3Keys.BattleStage, 1));
+            }
         }
+
+        if (changed)
+            battle.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skills));
     }
 
-    private static (int X, int Y) PickSmartBoardTarget(ISndEntity board, bool preferLockedCluster)
+    private static (int X, int Y) PickRandomBoardTile(ISndEntity board, bool preferPlainGem)
     {
-        var w = Math.Max(1, board.GetData<int>(Match3Keys.BoardWidth));
-        var h = Math.Max(1, board.GetData<int>(Match3Keys.BoardHeight));
-        var cx = w / 2;
-        var cy = h / 2;
-        var bestX = cx;
-        var bestY = cy;
-        var bestScore = int.MinValue;
-
+        var preferred = new List<(int X, int Y)>(64);
+        var fallback = new List<(int X, int Y)>(64);
         foreach (var tile in board.OwningSession.GetEntities())
         {
             if (tile.IsPendingKill || BattleDataReader.ReadString(tile, Match3Keys.TileKind) != "tile")
                 continue;
-
-            var gx = tile.GetData<int>(Match3Keys.TileGridX);
-            var gy = tile.GetData<int>(Match3Keys.TileGridY);
-            var locked = BattleDataReader.ReadBool(tile, Match3Keys.TileLocked);
-            var special = (SpecialKind)tile.GetData<int>(Match3Keys.TileSpecial);
-            var distCenter = Math.Abs(gx - cx) + Math.Abs(gy - cy);
-
-            int score;
-            if (preferLockedCluster)
+            var pos = (tile.GetData<int>(Match3Keys.TileGridX), tile.GetData<int>(Match3Keys.TileGridY));
+            fallback.Add(pos);
+            if (preferPlainGem
+                && BattleDataReader.ReadInt(tile, Match3Keys.TileSpecial) == (int)SpecialKind.None
+                && !BattleDataReader.ReadBool(tile, Match3Keys.TileBloodstone))
             {
-                score = (locked ? 100 : 0) + (special != SpecialKind.None ? 25 : 0) - distCenter * 3;
-            }
-            else
-            {
-                if (locked || special != SpecialKind.None)
-                    continue;
-                score = 50 - distCenter * 4;
-            }
-
-            if (score > bestScore)
-            {
-                bestScore = score;
-                bestX = gx;
-                bestY = gy;
+                preferred.Add(pos);
             }
         }
 
-        return (bestX, bestY);
+        var pool = preferred.Count > 0 ? preferred : fallback;
+        if (pool.Count == 0)
+            return (-1, -1);
+
+        var idx = BoardRng.NextInt(board.OwningSession.SessionBlackboard, pool.Count);
+        return pool[idx];
     }
 
     private static void EnsureBattleServices(ISndEntity entity)
@@ -2061,8 +2070,6 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             entity.AddActiveStrategy(Match3Keys.BattleReturnMenuActive);
         if (!entity.HasActiveStrategy(Match3Keys.BattleTogglePauseActive))
             entity.AddActiveStrategy(Match3Keys.BattleTogglePauseActive);
-        if (!entity.HasActiveStrategy(Match3Keys.BattleToggleAutoCastActive))
-            entity.AddActiveStrategy(Match3Keys.BattleToggleAutoCastActive);
         if (!entity.HasActiveStrategy(Match3Keys.BattleEnterEndlessActive))
             entity.AddActiveStrategy(Match3Keys.BattleEnterEndlessActive);
         if (!entity.HasActiveStrategy(Match3Keys.BattleOpenPrepActive))
@@ -2075,8 +2082,6 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             entity.AddActiveStrategy(Match3Keys.AugmentPickActive);
         if (!entity.HasActiveStrategy(Match3Keys.AugmentRerollActive))
             entity.AddActiveStrategy(Match3Keys.AugmentRerollActive);
-        if (!entity.HasActiveStrategy(Match3Keys.AugmentCastSkillActive))
-            entity.AddActiveStrategy(Match3Keys.AugmentCastSkillActive);
         if (!entity.HasActiveStrategy(Match3Keys.ShopBuyActive))
             entity.AddActiveStrategy(Match3Keys.ShopBuyActive);
         if (!entity.HasActiveStrategy(Match3Keys.ShopRerollActive))
@@ -2498,30 +2503,6 @@ public sealed class BattleTogglePauseActiveStrategy : ActiveStrategyBase
     }
 }
 
-/// <summary>ActiveStrategy toggling mouse-only smart auto-cast for equipped active skills.</summary>
-[StrategyIndex(Match3Keys.BattleToggleAutoCastActive)]
-public sealed class BattleToggleAutoCastActiveStrategy : ActiveStrategyBase
-{
-    /// <inheritdoc />
-    public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input = null)
-    {
-        ArgumentNullException.ThrowIfNull(entity);
-        var current = !entity.ContainsData(Match3Keys.BattleAutoCastSkills) ||
-            BattleDataReader.ReadBool(entity, Match3Keys.BattleAutoCastSkills);
-        var next = !current;
-        entity.SetData(Match3Keys.BattleAutoCastSkills, next);
-        if (Match3Telemetry.HasListeners)
-        {
-            Match3Telemetry.Emit("battle_autocast_toggled", new Dictionary<string, object?>
-            {
-                ["auto_cast"] = next
-            });
-        }
-
-        return ActiveStrategyResults.Ok();
-    }
-}
-
 /// <summary>ActiveStrategy to continue into Endless Blood Moon mode after clearing Stage 9.</summary>
 [StrategyIndex(Match3Keys.BattleEnterEndlessActive)]
 public sealed class BattleEnterEndlessActiveStrategy : ActiveStrategyBase
@@ -2700,93 +2681,6 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
             });
         }
 
-        return ActiveStrategyResults.Ok();
-    }
-}
-
-/// <summary>ActiveStrategy that casts an equipped active skill (Q / W / E).</summary>
-[StrategyIndex(Match3Keys.AugmentCastSkillActive)]
-public sealed class AugmentCastSkillActiveStrategy : ActiveStrategyJsonBase<CastSkillRequest>
-{
-    /// <inheritdoc />
-    protected override object? Execute(ISndEntity entity, IStrategyContext ctx, CastSkillRequest input)
-    {
-        ArgumentNullException.ThrowIfNull(entity);
-        ArgumentNullException.ThrowIfNull(ctx);
-        ArgumentNullException.ThrowIfNull(input);
-
-        if (BattleDataReader.ReadBool(entity, Match3Keys.BattleGameOver) ||
-            BattleDataReader.ReadBool(entity, Match3Keys.BattlePaused) ||
-            BoardStateHelper.IsDraftPending(entity))
-            return ActiveStrategyResults.Err("paused");
-
-        var skills = AugmentCatalog.DeserializeActiveSkills(
-            BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
-        var slot = skills.Find(s => string.Equals(s.SkillId, input.SkillId, StringComparison.Ordinal));
-        if (slot is null || slot.CooldownRemaining > 0.05f)
-            return ActiveStrategyResults.Err("skill_not_ready");
-
-        var board = entity.OwningSession.FindByName(Match3Keys.BoardEntityName);
-        var stats = BoardStateHelper.GetAugmentStats(entity);
-        var def = AugmentCatalog.Find(slot.SkillId);
-        if (def is null)
-            return ActiveStrategyResults.Err("unknown_skill");
-
-        switch (slot.SkillId)
-        {
-            case "active_shockwave":
-                var enemies = BattleRules.DeserializeEnemies(BattleDataReader.ReadString(entity, Match3Keys.BattleEnemiesJson));
-                var shockAsc = Match3Balance.ClampAscension(BattleDataReader.ReadInt(entity, Match3Keys.BattleAscension));
-                BattleRules.KnockbackAll(enemies, 3.5f, ascension: shockAsc);
-                entity.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies(enemies));
-                entity.SetData(Match3Keys.AugmentsFreezeTimer, Math.Max(BattleDataReader.ReadFloat(entity, Match3Keys.AugmentsFreezeTimer), 1.5f));
-                break;
-
-            case "active_time_freeze":
-                entity.SetData(Match3Keys.AugmentsFreezeTimer, Math.Max(BattleDataReader.ReadFloat(entity, Match3Keys.AugmentsFreezeTimer), 5.5f));
-                entity.SetData(Match3Keys.AugmentsFreezeDamageMult, 1.40f);
-                break;
-
-            case "active_pinpoint_bomb":
-            case "active_cross_laser":
-            case "active_prism_forge":
-            case "active_chaos_shuffle":
-                if (board is null || !board.HasActiveStrategy(Match3Keys.BoardApplySkillActive))
-                    return ActiveStrategyResults.Err("no_board");
-                var boardResult = board.InvokeStrategy(
-                    Match3Keys.BoardApplySkillActive,
-                    new BoardSkillRequest(slot.SkillId, input.TargetX, input.TargetY));
-                if (ActiveStrategyResults.TryGetError(boardResult, out var error))
-                    return ActiveStrategyResults.Err(error);
-                break;
-
-            default:
-                return ActiveStrategyResults.Err("unhandled_skill");
-        }
-
-        slot.MaxCooldown = Math.Max(2f, def.ActiveCooldown * stats.CooldownMultiplier);
-        slot.CooldownRemaining = slot.MaxCooldown;
-        entity.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skills));
-        if (Match3Telemetry.HasListeners)
-        {
-            var curEnemies = BattleRules.DeserializeEnemies(BattleDataReader.ReadString(entity, Match3Keys.BattleEnemiesJson));
-            var minDist = curEnemies.Count > 0 ? float.MaxValue : -1f;
-            foreach (var e in curEnemies)
-                if (e.Distance < minDist)
-                    minDist = e.Distance;
-            Match3Telemetry.Emit("skill_cast", new Dictionary<string, object?>
-            {
-                ["skill_id"] = def.Id,
-                ["target_x"] = input.TargetX,
-                ["target_y"] = input.TargetY,
-                ["cooldown_s"] = Math.Round(slot.MaxCooldown, 2),
-                ["enemies_alive"] = curEnemies.Count,
-                ["min_enemy_dist"] = Math.Round(minDist, 2),
-                ["sanctum_hp"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumHp)
-            });
-        }
-
-        ctx.Logger.Log(LogLevel.Info, "Match3Skill", $"Cast active skill '{def.Name}'.");
         return ActiveStrategyResults.Ok();
     }
 }

@@ -243,34 +243,6 @@ public static class GothicUiTheme
         btn.AddThemeConstantOverride("outline_size", 1);
     }
 
-    /// <summary>Applies Gothic grimoire slot styling for an active skill button (ready, aiming, or cooldown).</summary>
-    public static void ApplySkillSlotButton(Button btn, bool ready, bool aiming)
-    {
-        ArgumentNullException.ThrowIfNull(btn);
-        if (aiming)
-        {
-            btn.AddThemeStyleboxOverride("normal", CreateButtonBox(
-                new Color(0.07f, 0.20f, 0.28f, 0.98f), new Color(0.42f, 0.92f, 1.0f), borderWidth: 2));
-            btn.AddThemeStyleboxOverride("hover", CreateButtonBox(
-                new Color(0.10f, 0.26f, 0.36f, 1.0f), new Color(0.65f, 0.98f, 1.0f), borderWidth: 2));
-            btn.AddThemeColorOverride("font_color", new Color(0.75f, 0.98f, 1.0f));
-        }
-        else if (ready)
-        {
-            btn.AddThemeStyleboxOverride("normal", CreateButtonBox(
-                new Color(0.12f, 0.10f, 0.16f, 0.96f), BurnishedGold, borderWidth: 2));
-            btn.AddThemeStyleboxOverride("hover", CreateButtonBox(
-                new Color(0.22f, 0.14f, 0.18f, 0.98f), BrightGold, borderWidth: 2));
-            btn.AddThemeColorOverride("font_color", BrightGold);
-        }
-        else
-        {
-            btn.AddThemeStyleboxOverride("disabled", CreateButtonBox(
-                new Color(0.06f, 0.065f, 0.10f, 0.82f), new Color(0.26f, 0.24f, 0.28f), borderWidth: 1));
-            btn.AddThemeColorOverride("font_disabled_color", new Color(0.50f, 0.48f, 0.54f));
-        }
-    }
-
     /// <summary>Applies gilded Gothic serif display typography, outline &amp; shadow styling to ceremonial headers.</summary>
     public static void StyleGildedTitle(Label label, int fontSize, Color? color = null)
     {
