@@ -4,13 +4,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Crimson Reliquary — 3D Gothic Match-3 Roguelike</title>
+    <title>猩红圣匣</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
     <link rel="shortcut icon" href="favicon.ico">
-    <link rel="preload" as="image" href="loading_keyart.jpg?v=2">
+    <link rel="preload" as="image" href="loading_keyart.jpg?v=3">
     <script>
         const TWODOG_PCK_GZ = false;
         const twodogGz = TWODOG_PCK_GZ && typeof DecompressionStream !== 'undefined';
@@ -68,13 +68,13 @@
         #status {
             position: absolute;
             inset: 0;
-            background: #08050a url('loading_keyart.jpg?v=2') center center / cover no-repeat;
+            background: #08050a url('loading_keyart.jpg?v=3') center center / cover no-repeat;
             image-rendering: high-quality;
             display: flex;
             flex-direction: column;
             justify-content: flex-end;
             align-items: center;
-            padding: 1.5rem 1.5rem 2.2rem;
+            padding: 1.5rem 1.5rem 1.8rem;
             box-sizing: border-box;
         }
 
@@ -84,10 +84,10 @@
             inset: 0;
             background: linear-gradient(
                 180deg,
-                rgba(8, 5, 10, 0.16) 0%,
-                rgba(8, 5, 10, 0.02) 48%,
-                rgba(8, 5, 10, 0.45) 76%,
-                rgba(7, 4, 9, 0.90) 100%
+                rgba(8, 5, 10, 0.08) 0%,
+                rgba(8, 5, 10, 0.0) 60%,
+                rgba(8, 5, 10, 0.42) 84%,
+                rgba(7, 4, 9, 0.88) 100%
             );
             pointer-events: none;
         }
@@ -95,36 +95,25 @@
         .status-card {
             position: relative;
             z-index: 1;
-            width: min(90%, 540px);
+            width: min(86%, 460px);
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 0.50rem;
-            background: rgba(11, 6, 13, 0.68);
-            border: 1px solid rgba(218, 168, 92, 0.46);
+            gap: 0.45rem;
+            background: rgba(11, 6, 13, 0.64);
+            border: 1px solid rgba(218, 168, 92, 0.44);
             border-radius: 8px;
-            padding: 0.80rem 1.35rem 0.90rem;
+            padding: 0.70rem 1.35rem 0.78rem;
             box-shadow: 0 12px 42px rgba(0, 0, 0, 0.82);
             backdrop-filter: blur(4px);
         }
 
         .title-main {
-            font-size: clamp(1.35rem, 3.8vw, 2.15rem);
-            letter-spacing: 0.16em;
-            text-transform: uppercase;
+            font-size: clamp(1.35rem, 3.0vw, 1.95rem);
+            letter-spacing: 0.22em;
             color: #f8e5bf;
             text-shadow: 0 2px 18px rgba(215, 42, 58, 0.65), 0 1px 0 #1c0c10;
             margin: 0;
-            text-align: center;
-        }
-
-        .title-sub {
-            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-            font-size: clamp(0.72rem, 1.4vw, 0.86rem);
-            letter-spacing: 0.16em;
-            text-transform: uppercase;
-            color: #d6b296;
-            margin: -0.35rem 0 0.15rem;
             text-align: center;
         }
 
@@ -219,17 +208,14 @@
 
     <div id="status">
         <div class="status-card">
-            <h1 class="title-main">Crimson Reliquary</h1>
-            <div class="title-sub">3D Gothic Match-3 Horde Roguelike</div>
+            <h1 class="title-main">猩红圣匣</h1>
             <div id="status-bar" class="indeterminate">
                 <div id="status-fill"></div>
                 <progress id="status-progress"></progress>
             </div>
-            <div id="status-label">Awakening the Sanctum...</div>
-            <div id="status-tip">Tip: Match 4+ or L/T shapes to forge Line Lasers, Bombs, and Color Bombs.</div>
+            <div id="status-label">正在启封圣匣...</div>
             <div id="status-notice"></div>
         </div>
-        <div class="powered-footer">Powered by Origo Runtime · Press F9 or add ?debug=1 for Debug Room</div>
     </div>
 
     <script src="godot.js"></script>
@@ -254,22 +240,7 @@
             const statusFill = document.getElementById('status-fill');
             const statusProgress = document.getElementById('status-progress');
             const statusLabel = document.getElementById('status-label');
-            const statusTip = document.getElementById('status-tip');
             const statusNotice = document.getElementById('status-notice');
-
-            const TIPS = [
-                'Tip: Match 4+ or L/T shapes to forge Line Lasers, Bombs, and Color Bombs.',
-                'Tip: Defend the luminous white Sanctum barrier — enemies breaching it damage your Shield!',
-                'Tip: Watch for crimson Boss Ritual runes on the board — match inside that row to INTERRUPT & STUN!',
-                'Tip: Press Tab in combat to inspect your active build and progressions.',
-                'Tip: Click the parchment folio on the study desk to switch between English and 中文 anytime.'
-            ];
-            let tipIdx = Math.floor(Math.random() * TIPS.length);
-            statusTip.textContent = TIPS[tipIdx];
-            const tipTimer = setInterval(() => {
-                tipIdx = (tipIdx + 1) % TIPS.length;
-                statusTip.textContent = TIPS[tipIdx];
-            }, 4200);
 
             let initializing = true;
             let statusMode = '';
@@ -277,7 +248,6 @@
             function setStatusMode(mode) {
                 if (statusMode === mode || !initializing) return;
                 if (mode === 'hidden') {
-                    clearInterval(tipTimer);
                     statusOverlay.remove();
                     initializing = false;
                     return;
@@ -297,11 +267,10 @@
             }
 
             function displayFailureNotice(err) {
-                clearInterval(tipTimer);
                 console.error(err);
                 if (err instanceof Error) setStatusNotice(err.message);
                 else if (typeof err === 'string') setStatusNotice(err);
-                else setStatusNotice('An unknown error occurred while starting Crimson Reliquary.');
+                else setStatusNotice('启动失败，请刷新重试。');
                 setStatusMode('notice');
                 initializing = false;
             }
@@ -317,8 +286,8 @@
                     const mbCur = (current / 1048576).toFixed(1);
                     const mbTot = (total / 1048576).toFixed(1);
                     statusLabel.textContent = pct >= 99
-                        ? 'Initializing 3D Sanctum & Audio...'
-                        : `Unsealing Reliquary... ${pct}% (${mbCur} / ${mbTot} MB)`;
+                        ? '正在唤醒圣坛...'
+                        : `正在加载 ${pct}% (${mbCur} / ${mbTot} MB)`;
                     if (!downloadsDone && current >= total) {
                         downloadsDone = true;
                         performance.mark('2dog:downloads-done');
@@ -327,7 +296,7 @@
                     statusBar.classList.add('indeterminate');
                     statusProgress.removeAttribute('value');
                     statusProgress.removeAttribute('max');
-                    statusLabel.textContent = 'Awakening the Sanctum...';
+                    statusLabel.textContent = '正在启封圣匣...';
                 }
             }
 
