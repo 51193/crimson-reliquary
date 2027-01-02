@@ -48,7 +48,6 @@ public partial class DiegeticMainMenuController : Node
     private Control _overlayRoot = null!;
     private PanelContainer _titleCard = null!;
     private Label _titleLabel = null!;
-    private Label _subtitleLabel = null!;
     private PanelContainer _whisperPanel = null!;
     private Label _whisperLabel = null!;
     private PanelContainer _classDockPanel = null!;
@@ -450,17 +449,17 @@ public partial class DiegeticMainMenuController : Node
         titleVignette.OffsetBottom = 148;
         _overlayRoot.AddChild(titleVignette);
 
-        // Ornate Gothic wrought-brass & obsidian-damask heraldic crest banner — generous bottom inset keeps subtitle 100% clear of the inner gold border!
+        // Sleek single-line Gothic wrought-brass heraldic title crest (pure title, zero redundant genre/engine subtitle)
         _titleCard = new PanelContainer
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
             GrowHorizontal = Control.GrowDirection.Both
         };
         _titleCard.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
-        _titleCard.OffsetLeft = -280;
-        _titleCard.OffsetRight = 280;
-        _titleCard.OffsetTop = 4;
-        _titleCard.OffsetBottom = 86;
+        _titleCard.OffsetLeft = -210;
+        _titleCard.OffsetRight = 210;
+        _titleCard.OffsetTop = 8;
+        _titleCard.OffsetBottom = 70;
         _titleCard.AddThemeStyleboxOverride("panel", GothicUiTheme.CreateOrnateTarotCardStyle(
             "ui_menu_header_banner.png",
             new Color(0.032f, 0.022f, 0.042f, 0.88f),
@@ -468,39 +467,20 @@ public partial class DiegeticMainMenuController : Node
         _overlayRoot.AddChild(_titleCard);
 
         var titleMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        titleMargin.AddThemeConstantOverride("margin_left", 40);
-        titleMargin.AddThemeConstantOverride("margin_right", 40);
-        titleMargin.AddThemeConstantOverride("margin_top", 8);
-        titleMargin.AddThemeConstantOverride("margin_bottom", 18);
+        titleMargin.AddThemeConstantOverride("margin_left", 42);
+        titleMargin.AddThemeConstantOverride("margin_right", 42);
+        titleMargin.AddThemeConstantOverride("margin_top", 10);
+        titleMargin.AddThemeConstantOverride("margin_bottom", 12);
         _titleCard.AddChild(titleMargin);
-
-        var titleBox = new VBoxContainer
-        {
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-        titleBox.AddThemeConstantOverride("separation", 1);
-        titleMargin.AddChild(titleBox);
 
         _titleLabel = new Label
         {
             HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        GothicUiTheme.StyleGildedTitle(_titleLabel, 26, GothicUiTheme.BrightGold);
-        _titleLabel.AddThemeConstantOverride("outline_size", 6);
-        _titleLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.02f, 0.05f, 0.96f));
-        titleBox.AddChild(_titleLabel);
-
-        _subtitleLabel = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-        _subtitleLabel.AddThemeFontSizeOverride("font_size", 13);
-        _subtitleLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.90f, 0.78f, 0.98f));
-        _subtitleLabel.AddThemeConstantOverride("outline_size", 4);
-        _subtitleLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.02f, 0.05f, 0.95f));
-        titleBox.AddChild(_subtitleLabel);
+        GothicUiTheme.StyleGildedTitle(_titleLabel, 28, GothicUiTheme.BrightGold);
+        titleMargin.AddChild(_titleLabel);
 
         // Sleek seamless dark-obsidian & antique-gold bottom whisper bar anchored cleanly BETWEEN Left Class Dock & Right Ascension Dock (ZERO overlap at 1280px+!)
         _whisperPanel = new PanelContainer
@@ -1707,7 +1687,10 @@ public partial class DiegeticMainMenuController : Node
             if (_titleCard is not null && GodotObject.IsInstanceValid(_titleCard))
                 _titleCard.Visible = !wantCodex;
             if (_whisperPanel is not null && GodotObject.IsInstanceValid(_whisperPanel))
-                _whisperPanel.Visible = !wantCodex;
+            {
+                var hasWhisperText = _whisperLabel is not null && GodotObject.IsInstanceValid(_whisperLabel) && !string.IsNullOrEmpty(_whisperLabel.Text);
+                _whisperPanel.Visible = !wantCodex && hasWhisperText;
+            }
             if (_ascDockPanel is not null && GodotObject.IsInstanceValid(_ascDockPanel))
                 _ascDockPanel.Visible = !wantCodex && orreryVisible;
             if (_classDockPanel is not null && GodotObject.IsInstanceValid(_classDockPanel))
@@ -2109,8 +2092,6 @@ void fragment() {
     {
         if (_titleLabel is not null && GodotObject.IsInstanceValid(_titleLabel))
             _titleLabel.Text = Match3Loc.Tr(_lang, "title");
-        if (_subtitleLabel is not null && GodotObject.IsInstanceValid(_subtitleLabel))
-            _subtitleLabel.Text = Match3Loc.Tr(_lang, "subtitle");
 
         if (_ascCodexBtn is not null && GodotObject.IsInstanceValid(_ascCodexBtn))
         {
