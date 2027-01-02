@@ -172,8 +172,7 @@ public partial class Match3EffectsController : Node
     public override void _Ready()
     {
         _isHeadlessSmoke = string.Equals(OS.GetEnvironment("CRIMSON_RELIQUARY_SMOKE"), "1", StringComparison.Ordinal);
-        _isCompatRenderer = OS.HasFeature("web")
-            || string.Equals(RenderingServer.GetCurrentRenderingMethod(), "gl_compatibility", StringComparison.Ordinal);
+        _isCompatRenderer = string.Equals(RenderingServer.GetCurrentRenderingMethod(), "gl_compatibility", StringComparison.Ordinal);
         _calloutLayer = new CanvasLayer { Name = "ComboCalloutLayer", Layer = 10 };
         AddChild(_calloutLayer);
 
@@ -815,8 +814,8 @@ public partial class Match3EffectsController : Node
                 l.LightColor = sconceLightCol;
                 var isSill = i >= 2;
                 var baseE = isSill ? Mathf.Lerp(2.15f, 2.55f, _eclipseBlend) : Mathf.Lerp(7.8f, 9.6f, _eclipseBlend);
-                // On WebGL2, cull distant study wall sconces during overhead gameplay/shop to stay well under the 8-omni light cap!
-                var poseFactor = _isCompatRenderer ? Mathf.Clamp(MenuPoseAmount * 1.25f, 0f, 1f) : (0.12f + 0.88f * MenuPoseAmount);
+                // Fade distant rear-study wall sconces cleanly out during overhead gameplay/shop on every renderer for consistent lighting & budget.
+                var poseFactor = Mathf.Clamp(MenuPoseAmount * 1.25f, 0f, 1f);
                 SetLightEnergy(l, (baseE * f) * poseFactor);
             }
 

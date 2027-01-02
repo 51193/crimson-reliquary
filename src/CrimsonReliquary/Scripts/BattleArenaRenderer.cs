@@ -1905,12 +1905,12 @@ public partial class BattleArenaRenderer : Node
                 ? savedLang
                 : Match3Loc.DefaultLanguage;
             var isEn = string.Equals(lang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase);
-            _bossBarLabel.Text = Match3Loc.FormatForPlatform(boss.BossVariant switch
+            _bossBarLabel.Text = boss.BossVariant switch
             {
                 1 => isEn ? "✦ OBSIDIAN GARGOYLE OVERLORD ✦" : "✦ 黑曜石像鬼领主 ✦",
                 2 => isEn ? "✦ CRIMSON ARCHBISHOP ✦" : "✦ 猩红大主教 ✦",
                 _ => isEn ? "✦ BLOOD MOON LORD DRACULA ✦" : "✦ 血月领主 · 德古拉 ✦"
-            });
+            };
         }
     }
 
@@ -2204,7 +2204,7 @@ public partial class BattleArenaRenderer : Node
         }
         else if (ev.IsSuper)
         {
-            text = Match3Loc.FormatForPlatform($"{ev.Amount}★");
+            text = $"{ev.Amount}★";
             color = new Color(1.0f, 0.42f, 0.86f);
             fontSize = 38;
             lifetime = 0.85f;

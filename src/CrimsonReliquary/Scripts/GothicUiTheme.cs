@@ -59,7 +59,7 @@ public static class GothicUiTheme
         theme.SetColor("font_focus_color", "Button", ParchmentIvory);
         theme.SetColor("font_hover_pressed_color", "Button", BrightGold);
         theme.SetColor("font_outline_color", "Button", new Color(0.02f, 0.02f, 0.05f, 0.92f));
-        theme.SetConstant("outline_size", "Button", OS.HasFeature("web") ? 0 : 1);
+        theme.SetConstant("outline_size", "Button", 0);
 
         // Warm parchment labels with subtle dark drop-shadow for crisp contrast.
         theme.SetColor("font_color", "Label", ParchmentIvory);
@@ -240,7 +240,7 @@ public static class GothicUiTheme
         btn.AddThemeColorOverride("font_pressed_color", Colors.White);
         btn.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
         btn.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.01f, 0.02f, 0.95f));
-        btn.AddThemeConstantOverride("outline_size", OS.HasFeature("web") ? 0 : 2);
+        btn.AddThemeConstantOverride("outline_size", 1);
     }
 
     /// <summary>Applies Gothic grimoire slot styling for an active skill button (ready, aiming, or cooldown).</summary>
@@ -279,7 +279,7 @@ public static class GothicUiTheme
         label.AddThemeFontSizeOverride("font_size", fontSize);
         label.AddThemeColorOverride("font_color", color ?? BrightGold);
         label.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.02f, 0.05f, 0.95f));
-        label.AddThemeConstantOverride("outline_size", OS.HasFeature("web") ? 1 : 5);
+        label.AddThemeConstantOverride("outline_size", 2);
     }
 
     /// <summary>Creates a sculpted double-bevel forged-metal Gothic button box with top specular highlight and grounded shadow.</summary>

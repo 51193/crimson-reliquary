@@ -900,13 +900,12 @@ public partial class ShopBox3DRenderer : Node
                 ? new Color(0.42f, 0.40f, 0.44f, 0.72f)
                 : (offer.Kind == ShopOfferKind.Mercenary ? new Color(1.24f, 1.24f, 1.28f) : new Color(1.08f, 1.08f, 1.08f));
 
-            slot.TitleLabel.Text = isPair && !offer.Purchased ? Match3Loc.FormatForPlatform($"{Match3Loc.Tr(lang, "shop.synergy_ready")} {title}") : title;
+            slot.TitleLabel.Text = isPair && !offer.Purchased ? $"{Match3Loc.Tr(lang, "shop.synergy_ready")} {title}" : title;
             slot.TitleLabel.Modulate = offer.Purchased
                 ? new Color(0.45f, 0.44f, 0.48f)
                 : (isPair ? GothicUiTheme.BrightGold : GothicUiTheme.ParchmentIvory);
-            var cleanDesc = Match3Loc.FormatForPlatform(desc);
-            slot.DescLabel.FontSize = cleanDesc.Length > 68 ? 21 : (cleanDesc.Length > 48 ? 24 : 28);
-            slot.DescLabel.Text = cleanDesc;
+            slot.DescLabel.FontSize = desc.Length > 68 ? 21 : (desc.Length > 48 ? 24 : 28);
+            slot.DescLabel.Text = desc;
             slot.TitleLabel.FontSize = slot.TitleLabel.Text.Length > 20 ? 22 : (slot.TitleLabel.Text.Length > 15 ? 26 : 30);
             slot.TitleLabel.Width = (slot.Size.X - 2.65f) / 0.0080f;
             slot.DescLabel.Width = (slot.Size.X - 1.62f) / 0.0080f;
@@ -915,7 +914,7 @@ public partial class ShopBox3DRenderer : Node
             var effectiveCost = offer.Cost + (offer.WaxSealed ? Match3Balance.WaxSealBreakFee : 0);
             slot.PriceLabel.Text = offer.Purchased
                 ? Match3Loc.Tr(lang, "shop.sold")
-                : (offer.WaxSealed ? $"⚜{effectiveCost}g" : $"⚜{offer.Cost}g");
+                : (offer.WaxSealed ? $"{effectiveCost}g" : $"{offer.Cost}g");
             slot.PriceLabel.Modulate = offer.Purchased
                 ? new Color(0.48f, 0.46f, 0.50f)
                 : (canBuy
@@ -931,7 +930,7 @@ public partial class ShopBox3DRenderer : Node
                 : (waxTag is not null
                     ? (blockReason is not null ? $"{waxTag} · {blockReason}" : waxTag)
                     : (offer.Locked
-                        ? $"❖ {Match3Loc.Tr(lang, "shop.locked")}"
+                        ? $"✦ {Match3Loc.Tr(lang, "shop.locked")}"
                         : (blockReason is not null
                             ? blockReason
                             : (isPair ? Match3Loc.Tr(lang, "shop.pair_hint") : string.Empty))));
