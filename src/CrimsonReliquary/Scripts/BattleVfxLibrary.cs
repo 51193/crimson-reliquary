@@ -342,13 +342,18 @@ void fragment() {
     vec2 uv = clamp(UV + vec2(wave, 0.0), vec2(0.002), vec2(0.998));
 
     vec4 tex = texture(albedo_tex, uv);
+    vec3 out_albedo = vec3(0.0);
+    vec3 out_emit = vec3(0.0);
+    float out_roughness = 0.65;
+
     if (tex.a < 0.45) {
         // Crisp outer heroic silhouette contour for Hero & Mercenaries (never eats into interior HD character art;
-        // keeps opaque depth-write intact so WebGL2 sorting stays rock-solid!).
+        // keeps opaque depth-write intact so WebGL2 sorting stays rock-solid; zero early return in fragment()!).
+        float max_a = 0.0;
         if (ally_boost > 0.10 && outline_strength > 0.10) {
-            float opx = 0.0105;
+            float opx = 0.016;
             float od = opx * 0.707;
-            float max_a = max(
+            max_a = max(
                 max(max(texture(albedo_tex, clamp(uv + vec2(opx, 0.0), vec2(0.001), vec2(0.999))).a,
                         texture(albedo_tex, clamp(uv - vec2(opx, 0.0), vec2(0.001), vec2(0.999))).a),
                     max(texture(albedo_tex, clamp(uv + vec2(0.0, opx), vec2(0.001), vec2(0.999))).a,
@@ -357,77 +362,79 @@ void fragment() {
                         texture(albedo_tex, clamp(uv - vec2(od, od), vec2(0.001), vec2(0.999))).a),
                     max(texture(albedo_tex, clamp(uv + vec2(od, -od), vec2(0.001), vec2(0.999))).a,
                         texture(albedo_tex, clamp(uv - vec2(od, -od), vec2(0.001), vec2(0.999))).a)));
-            if (max_a > 0.45) {
-                vec3 rim_col = mix(outline_color, vec3(1.0, 0.96, 0.84), 0.22);
-                ALBEDO = rim_col;
-                EMISSION = rim_col * (0.58 + outline_strength * 0.55 + attack_glow * 0.35);
-                ROUGHNESS = 0.45;
-                return;
-            }
         }
-        discard;
+        if (max_a <= 0.45) {
+            discard;
+        }
+        vec3 rim_col = mix(outline_color, vec3(1.0, 0.96, 0.84), 0.24);
+        out_albedo = rim_col;
+        out_emit = rim_col * (0.62 + outline_strength * 0.55 + attack_glow * 0.35);
+        out_roughness = 0.45;
+    } else {
+        // Crisp painterly inner rim bevel (preserves sculpted readability against dark cathedral cobblestones!).
+        float px = 0.0045;
+        float d = px * 0.707;
+        float edge_a = texture(albedo_tex, uv + vec2(px, 0.0)).a
+                     * texture(albedo_tex, uv - vec2(px, 0.0)).a
+                     * texture(albedo_tex, uv + vec2(0.0, px)).a
+                     * texture(albedo_tex, uv - vec2(0.0, px)).a
+                     * texture(albedo_tex, uv + vec2(d, d)).a
+                     * texture(albedo_tex, uv - vec2(d, d)).a
+                     * texture(albedo_tex, uv + vec2(d, -d)).a
+                     * texture(albedo_tex, uv - vec2(d, -d)).a;
+        float rim = clamp(1.0 - edge_a, 0.0, 1.0);
+
+        // Balanced tabletop miniature lighting:
+        // 1. Soft specular-knee highlight rolloff prevents white Paladin armor & Nun robes from blowing out!
+        // 2. Adaptive dark-albedo lift + cool moonlight upper bevel & warm brazier lower bevel give painted-figurine integration!
+        float upper_shoulders = 1.0 - smoothstep(0.10, 0.72, UV.y);
+        float raw_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+        float dark_lift = 1.0 - smoothstep(0.14, 0.54, raw_luma);
+        vec3 tinted = tex.rgb * heraldry_tint;
+        vec3 lifted = tinted * (0.94 + dark_lift * 0.28 + ally_boost * (0.10 + 0.10 * upper_shoulders));
+        // Soft highlight knee compression keeps bright armor plates sculpted and painterly (ZERO flat #FFFFFF blowout!)
+        vec3 col = lifted / (vec3(1.0) + max(vec3(0.0), lifted - vec3(0.68)) * 1.15);
+        // Restrained readability floor so dark-armored defenders & undead stay crisp in deep chiaroscuro shadows while taking real firelight & moonlight!
+        vec3 emit = col * (0.06 + dark_lift * 0.09 + ally_boost * 0.12);
+
+        // Sculpted heraldic tabletop figurine inner shoulder bevel (reinforces outer silhouette contour!)
+        if (outline_strength > 0.01) {
+            col = mix(col, outline_color, rim * min(0.42, outline_strength * 0.45));
+            emit += outline_color * rim * outline_strength * 0.42;
+        }
+
+        // Scene-synced directional shoulder rim: cool moonlight at A0 -> deep crimson blood-eclipse at A15 (NEVER stuck blue in Blood Moon!)
+        vec3 moon_rim_tint = mix(vec3(0.38, 0.52, 0.76), vec3(0.76, 0.18, 0.22), u_eclipse);
+        vec3 fire_rim_tint = mix(vec3(0.36, 0.20, 0.08), vec3(0.56, 0.14, 0.08), u_eclipse);
+        emit += moon_rim_tint * rim * upper_shoulders * (0.14 + dark_lift * 0.14);
+        emit += fire_rim_tint * rim * (0.10 + dark_lift * 0.08);
+
+        // Restrained edge-only attack rim reflection (NEVER washes out bright white/silver mercenary interiors!)
+        emit += vec3(0.36, 0.58, 0.80) * (rim * 0.20) * attack_glow;
+
+        // Danger proximity crimson rim aura (keeps body art crisp instead of flashing solid red).
+        float d_pulse = 0.65 + 0.35 * sin(TIME * 9.5 + char_seed * 5.0);
+        emit += vec3(1.0, 0.20, 0.22) * rim * danger_rim * d_pulse * 1.15;
+
+        // Frozen crystalline frost glaze + sparkling ice rim.
+        if (frost_amount > 0.01) {
+            float luma = dot(col, vec3(0.299, 0.587, 0.114));
+            vec3 ice_col = mix(vec3(luma * 0.72, luma * 0.92, luma * 1.18), vec3(0.68, 0.92, 1.0), rim * 0.65);
+            col = mix(col, ice_col, frost_amount * 0.78);
+            emit += vec3(0.45, 0.84, 1.0) * rim * frost_amount * 0.75;
+        }
+
+        // Crisp silver-white impact flash on hit.
+        col = mix(col, vec3(1.0, 0.96, 0.92), hit_flash * 0.72);
+        emit += vec3(1.0, 0.90, 0.80) * hit_flash * 0.95;
+
+        out_albedo = col;
+        out_emit = emit;
     }
 
-    // Crisp painterly inner rim bevel (preserves sculpted readability against dark cathedral cobblestones!).
-    float px = 0.0045;
-    float d = px * 0.707;
-    float edge_a = texture(albedo_tex, uv + vec2(px, 0.0)).a
-                 * texture(albedo_tex, uv - vec2(px, 0.0)).a
-                 * texture(albedo_tex, uv + vec2(0.0, px)).a
-                 * texture(albedo_tex, uv - vec2(0.0, px)).a
-                 * texture(albedo_tex, uv + vec2(d, d)).a
-                 * texture(albedo_tex, uv - vec2(d, d)).a
-                 * texture(albedo_tex, uv + vec2(d, -d)).a
-                 * texture(albedo_tex, uv - vec2(d, -d)).a;
-    float rim = clamp(1.0 - edge_a, 0.0, 1.0);
-
-    // Balanced tabletop miniature lighting:
-    // 1. Soft specular-knee highlight rolloff prevents white Paladin armor & Nun robes from blowing out in overhead 06!
-    // 2. Adaptive dark-albedo lift + restrained cool moonlight upper bevel & warm brazier lower bevel give painted-figurine integration in 05 & 06!
-    float upper_shoulders = 1.0 - smoothstep(0.10, 0.72, UV.y);
-    float raw_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-    float dark_lift = 1.0 - smoothstep(0.14, 0.54, raw_luma);
-    vec3 tinted = tex.rgb * heraldry_tint;
-    vec3 lifted = tinted * (0.94 + dark_lift * 0.28 + ally_boost * (0.10 + 0.10 * upper_shoulders));
-    // Soft highlight knee compression keeps bright armor plates sculpted and painterly (ZERO flat #FFFFFF blowout!)
-    vec3 col = lifted / (vec3(1.0) + max(vec3(0.0), lifted - vec3(0.68)) * 1.15);
-    // Restrained readability floor so dark-armored defenders & undead stay crisp in deep chiaroscuro shadows while taking real firelight & moonlight!
-    vec3 emit = col * (0.06 + dark_lift * 0.09 + ally_boost * 0.12);
-
-    // Sculpted heraldic tabletop figurine inner shoulder bevel (reinforces outer silhouette contour!)
-    if (outline_strength > 0.01) {
-        col = mix(col, outline_color, rim * min(0.42, outline_strength * 0.45));
-        emit += outline_color * rim * outline_strength * 0.42;
-    }
-
-    // Scene-synced directional shoulder rim: cool moonlight at A0 -> deep crimson blood-eclipse at A15 (NEVER stuck blue in Blood Moon!)
-    vec3 moon_rim_tint = mix(vec3(0.38, 0.52, 0.76), vec3(0.76, 0.18, 0.22), u_eclipse);
-    vec3 fire_rim_tint = mix(vec3(0.36, 0.20, 0.08), vec3(0.56, 0.14, 0.08), u_eclipse);
-    emit += moon_rim_tint * rim * upper_shoulders * (0.14 + dark_lift * 0.14);
-    emit += fire_rim_tint * rim * (0.10 + dark_lift * 0.08);
-
-    // Restrained edge-only attack rim reflection (NEVER washes out bright white/silver mercenary interiors!)
-    emit += vec3(0.36, 0.58, 0.80) * (rim * 0.20) * attack_glow;
-
-    // Danger proximity crimson rim aura (keeps body art crisp instead of flashing solid red).
-    float d_pulse = 0.65 + 0.35 * sin(TIME * 9.5 + char_seed * 5.0);
-    emit += vec3(1.0, 0.20, 0.22) * rim * danger_rim * d_pulse * 1.15;
-
-    // Frozen crystalline frost glaze + sparkling ice rim.
-    if (frost_amount > 0.01) {
-        float luma = dot(col, vec3(0.299, 0.587, 0.114));
-        vec3 ice_col = mix(vec3(luma * 0.72, luma * 0.92, luma * 1.18), vec3(0.68, 0.92, 1.0), rim * 0.65);
-        col = mix(col, ice_col, frost_amount * 0.78);
-        emit += vec3(0.45, 0.84, 1.0) * rim * frost_amount * 0.75;
-    }
-
-    // Crisp silver-white impact flash on hit.
-    col = mix(col, vec3(1.0, 0.96, 0.92), hit_flash * 0.72);
-    emit += vec3(1.0, 0.90, 0.80) * hit_flash * 0.95;
-
-    ALBEDO = col;
-    EMISSION = emit;
-    ROUGHNESS = 0.65;
+    ALBEDO = out_albedo;
+    EMISSION = out_emit;
+    ROUGHNESS = out_roughness;
 }
 """
     });
