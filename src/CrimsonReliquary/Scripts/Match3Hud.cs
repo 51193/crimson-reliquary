@@ -76,6 +76,7 @@ public partial class Match3Hud : CanvasLayer
     // Pre-Run Theme Ban Preparation modal (AAA Gothic Grimoire War-Table: Core & Support Columns, Sealed at Bottom)
     private ColorRect _prepOverlay = null!;
     private Label _prepTitleLabel = null!;
+    private Label _prepInfoBannerLabel = null!;
     private Label _prepCoreTitle = null!;
     private Label _prepSupportTitle = null!;
     private VBoxContainer _prepCoreBox = null!;
@@ -591,7 +592,7 @@ public partial class Match3Hud : CanvasLayer
         _prepOverlay.AddChild(center);
 
         // Outer bound leather-walnut & burnished-gold Grimoire Folio frame
-        var outerFrame = new PanelContainer { CustomMinimumSize = new Vector2(1188, 708) };
+        var outerFrame = new PanelContainer { CustomMinimumSize = new Vector2(1188, 716) };
         outerFrame.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
             new Color(0.092f, 0.038f, 0.044f, 0.98f),
             GothicUiTheme.BurnishedGold,
@@ -624,12 +625,12 @@ public partial class Match3Hud : CanvasLayer
         var margin = new MarginContainer();
         margin.AddThemeConstantOverride("margin_left", 22);
         margin.AddThemeConstantOverride("margin_right", 22);
-        margin.AddThemeConstantOverride("margin_top", 14);
-        margin.AddThemeConstantOverride("margin_bottom", 14);
+        margin.AddThemeConstantOverride("margin_top", 12);
+        margin.AddThemeConstantOverride("margin_bottom", 12);
         innerFolio.AddChild(margin);
 
         var rootBox = new VBoxContainer();
-        rootBox.AddThemeConstantOverride("separation", 10);
+        rootBox.AddThemeConstantOverride("separation", 8);
         margin.AddChild(rootBox);
 
         // Ceremonial Grimoire Crest Header
@@ -654,6 +655,33 @@ public partial class Match3Hud : CanvasLayer
         flR.AddThemeFontSizeOverride("font_size", 13);
         flR.AddThemeColorOverride("font_color", new Color(0.84f, 0.66f, 0.34f, 0.85f));
         titleBand.AddChild(flR);
+
+        // Top explanatory banner clarifying the Talent Tree activation/seal screen & reassuring players skipping is safe
+        var infoBannerPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        infoBannerPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.082f, 0.052f, 0.072f, 0.92f),
+            new Color(0.76f, 0.58f, 0.28f, 0.62f),
+            borderWidth: 1,
+            cornerRadius: 4,
+            shadowSize: 0));
+        rootBox.AddChild(infoBannerPanel);
+
+        var infoBannerPad = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        infoBannerPad.AddThemeConstantOverride("margin_left", 14);
+        infoBannerPad.AddThemeConstantOverride("margin_right", 14);
+        infoBannerPad.AddThemeConstantOverride("margin_top", 5);
+        infoBannerPad.AddThemeConstantOverride("margin_bottom", 5);
+        infoBannerPanel.AddChild(infoBannerPad);
+
+        _prepInfoBannerLabel = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _prepInfoBannerLabel.AddThemeFontSizeOverride("font_size", 13);
+        _prepInfoBannerLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.86f, 0.66f));
+        infoBannerPad.AddChild(_prepInfoBannerLabel);
 
         rootBox.AddChild(new ColorRect
         {
@@ -692,7 +720,7 @@ public partial class Match3Hud : CanvasLayer
         {
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
-        _prepCoreBox.AddThemeConstantOverride("separation", 6);
+        _prepCoreBox.AddThemeConstantOverride("separation", 5);
         coreCol.AddChild(_prepCoreBox);
 
         var supportCol = new VBoxContainer
@@ -712,7 +740,7 @@ public partial class Match3Hud : CanvasLayer
         {
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
-        _prepSupportBox.AddThemeConstantOverride("separation", 6);
+        _prepSupportBox.AddThemeConstantOverride("separation", 5);
         supportCol.AddChild(_prepSupportBox);
 
         // Sculpted Book-Spine Gutter separating Left War-Table Cards from Right Illuminated Folio
@@ -805,6 +833,7 @@ public partial class Match3Hud : CanvasLayer
     {
         var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
         _prepTitleLabel.Text = Match3Loc.Tr(_lang, "prep.title");
+        _prepInfoBannerLabel.Text = Match3Loc.Tr(_lang, "prep.info_banner");
         _prepBeginBtn.Text = Match3Loc.Tr(_lang, "prep.begin");
 
         if (isDaily)
@@ -922,7 +951,7 @@ public partial class Match3Hud : CanvasLayer
         hovStyle.BgColor = bgCol.Lightened(0.08f);
         hovStyle.BorderColor = GothicUiTheme.BrightGold;
 
-        const int cardHeight = 56;
+        const int cardHeight = 52;
         var btn = new Button
         {
             Text = string.Empty,
@@ -946,15 +975,15 @@ public partial class Match3Hud : CanvasLayer
         pad.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         pad.AddThemeConstantOverride("margin_left", 9);
         pad.AddThemeConstantOverride("margin_right", 9);
-        pad.AddThemeConstantOverride("margin_top", 5);
-        pad.AddThemeConstantOverride("margin_bottom", 5);
+        pad.AddThemeConstantOverride("margin_top", 4);
+        pad.AddThemeConstantOverride("margin_bottom", 4);
         btn.AddChild(pad);
 
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 9);
         pad.AddChild(row);
 
-        const int iconPx = 36;
+        const int iconPx = 34;
         var iconTex = GothicCharacterFactory.LoadSpriteTexture(theme.IconKey);
         if (iconTex is not null)
         {

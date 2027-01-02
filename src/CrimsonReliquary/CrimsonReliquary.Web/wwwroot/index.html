@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>猩红圣匣</title>
+    <title>Crimson Reliquary</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
@@ -208,18 +208,39 @@
 
     <div id="status">
         <div class="status-card">
-            <h1 class="title-main">猩红圣匣</h1>
+            <h1 class="title-main" id="status-title">Crimson Reliquary</h1>
             <div id="status-bar" class="indeterminate">
                 <div id="status-fill"></div>
                 <progress id="status-progress"></progress>
             </div>
-            <div id="status-label">正在启封圣匣...</div>
+            <div id="status-label">Unsealing the Reliquary...</div>
             <div id="status-notice"></div>
         </div>
     </div>
 
     <script src="godot.js"></script>
     <script>
+        const browserLang = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+        const isZhLocale = /^zh\b/i.test(browserLang);
+        const UI_TEXT = isZhLocale
+            ? {
+                title: '猩红圣匣',
+                boot: '正在启封圣匣...',
+                wake: '正在唤醒圣坛...',
+                loading: (pct, cur, tot) => `正在加载 ${pct}% (${cur} / ${tot} MB)`,
+                fail: '启动失败，请刷新重试。'
+            }
+            : {
+                title: 'Crimson Reliquary',
+                boot: 'Unsealing the Reliquary...',
+                wake: 'Awakening the Sanctum...',
+                loading: (pct, cur, tot) => `Loading ${pct}% (${cur} / ${tot} MB)`,
+                fail: 'Launch failed. Please refresh and try again.'
+            };
+        document.title = UI_TEXT.title;
+        document.getElementById('status-title').textContent = UI_TEXT.title;
+        document.getElementById('status-label').textContent = UI_TEXT.boot;
+
         const GODOT_CONFIG = {
             "args": [],
             "canvasResizePolicy": 2,
@@ -270,7 +291,7 @@
                 console.error(err);
                 if (err instanceof Error) setStatusNotice(err.message);
                 else if (typeof err === 'string') setStatusNotice(err);
-                else setStatusNotice('启动失败，请刷新重试。');
+                else setStatusNotice(UI_TEXT.fail);
                 setStatusMode('notice');
                 initializing = false;
             }
@@ -286,8 +307,8 @@
                     const mbCur = (current / 1048576).toFixed(1);
                     const mbTot = (total / 1048576).toFixed(1);
                     statusLabel.textContent = pct >= 99
-                        ? '正在唤醒圣坛...'
-                        : `正在加载 ${pct}% (${mbCur} / ${mbTot} MB)`;
+                        ? UI_TEXT.wake
+                        : UI_TEXT.loading(pct, mbCur, mbTot);
                     if (!downloadsDone && current >= total) {
                         downloadsDone = true;
                         performance.mark('2dog:downloads-done');
@@ -296,7 +317,7 @@
                     statusBar.classList.add('indeterminate');
                     statusProgress.removeAttribute('value');
                     statusProgress.removeAttribute('max');
-                    statusLabel.textContent = '正在启封圣匣...';
+                    statusLabel.textContent = UI_TEXT.boot;
                 }
             }
 

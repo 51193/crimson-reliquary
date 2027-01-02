@@ -2382,7 +2382,12 @@ public sealed class BattleStartActiveStrategy : ActiveStrategyBase
     }
 }
 
-/// <summary>ActiveStrategy opening the Pre-Run Theme Ban Preparation screen for a fresh run.</summary>
+/// <summary>
+///     ActiveStrategy opening a fresh run from the Main Menu.
+///     On a brand-new player's very first normal run, skips the Pre-Run Theme Ban screen using a
+///     curated fixed set of 5 Core + 4 Support themes and opens the Stage 1 starting draft directly.
+///     From the 2nd run onward (or in Daily Run), opens the full Pre-Run Theme Preparation modal.
+/// </summary>
 [StrategyIndex(Match3Keys.BattleOpenPrepActive)]
 public sealed class BattleOpenPrepActiveStrategy : ActiveStrategyBase
 {
@@ -2393,6 +2398,27 @@ public sealed class BattleOpenPrepActiveStrategy : ActiveStrategyBase
         ArgumentNullException.ThrowIfNull(ctx);
 
         BattleControllerStrategy.ResetBattleState(entity, ctx, started: true);
+
+        var isDaily = !string.IsNullOrEmpty(BattleDataReader.ReadString(entity, Match3Keys.BattleDailyDate));
+        var hasStartedBefore = ctx.SystemBlackboard.TryGet<bool>(Match3Keys.SystemFirstRunPrepSkippedKey, out var seen) && seen;
+        var hasClearedBefore = ctx.SystemBlackboard.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey, out var cleared) && cleared >= 0;
+
+        if (!isDaily && !hasStartedBefore && !hasClearedBefore)
+        {
+            ctx.SystemBlackboard.SetValue(Match3Keys.SystemFirstRunPrepSkippedKey, true);
+            var classDef = StarterClassCatalog.Resolve(BattleDataReader.ReadString(entity, Match3Keys.BattleClassId));
+            entity.SetData(Match3Keys.BattleThemeBansKey, TalentCatalog.CreateFirstRunThemeBans(classDef.HomeThemeId));
+
+            var owned = entity.TryGetData(Match3Keys.AugmentsOwnedKey, out var ownedList) && !ownedList.Items.IsDefault
+                ? ownedList.Items
+                : [];
+            BattleControllerStrategy.OpenAugmentDraft(entity, owned, []);
+            return ActiveStrategyResults.Ok();
+        }
+
+        if (!hasStartedBefore)
+            ctx.SystemBlackboard.SetValue(Match3Keys.SystemFirstRunPrepSkippedKey, true);
+
         var bans = entity.TryGetData(Match3Keys.BattleThemeBansKey, out var curBans)
             ? curBans
             : ThemeBanState.Empty;

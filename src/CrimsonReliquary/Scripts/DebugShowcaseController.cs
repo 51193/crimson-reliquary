@@ -546,6 +546,7 @@ public partial class DebugShowcaseController : CanvasLayer
         });
         AddDebugAction(actRow, "Open Pre-Run Ban Board", () =>
         {
+            _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemFirstRunPrepSkippedKey, true);
             var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
             battle?.InvokeStrategy(Match3Keys.BattleOpenPrepActive);
             SetOpen(false);
