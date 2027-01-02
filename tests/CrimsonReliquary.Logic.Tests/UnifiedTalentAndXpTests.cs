@@ -164,7 +164,16 @@ public sealed class UnifiedTalentAndXpTests
             var board = session.FindByName(Match3Keys.BoardEntityName)!;
             var battle = session.FindByName(Match3Keys.BattleEntityName)!;
 
-            // Test Pre-Run Prep & Ban Table Reroll flow
+            // 1st Run on fresh save skips Pre-Run Ban screen with curated fixed themes & opens Level 1 draft directly
+            battle.InvokeStrategy(Match3Keys.BattleOpenPrepActive);
+            var firstRunBans = battle.GetData(Match3Keys.BattleThemeBansKey);
+            Assert.False(firstRunBans.PrepOpen);
+            Assert.Equal(9, firstRunBans.ActiveThemes.Length);
+            Assert.Equal(5, firstRunBans.BannedThemes.Length);
+            Assert.True(firstRunBans.IsThemeActive("silver_order"));
+            Assert.Equal(3, battle.GetData(Match3Keys.AugmentsPendingChoicesKey).Items.Length);
+
+            // 2nd Run opens Pre-Run Prep & Ban Table Reroll flow normally
             battle.InvokeStrategy(Match3Keys.BattleOpenPrepActive);
             var initialBans = battle.GetData(Match3Keys.BattleThemeBansKey);
             Assert.True(initialBans.PrepOpen);

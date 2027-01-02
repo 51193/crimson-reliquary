@@ -15,8 +15,32 @@ public static class Match3Loc
     public const string LangZh = "zh";
     public const string LangEn = "en";
 
-    /// <summary>Default UI language shared identically across Desktop and WebAssembly (both ship bundled CJK+Latin fonts).</summary>
-    public const string DefaultLanguage = LangZh;
+    private static string? _detectedDefaultLanguage;
+
+    /// <summary>
+    ///     Default UI language resolved from the browser / OS locale:
+    ///     Chinese (<c>zh*</c>) uses Simplified Chinese; all other locales default to English.
+    /// </summary>
+    public static string DefaultLanguage => _detectedDefaultLanguage ??= DetectLocaleLanguage();
+
+    private static string DetectLocaleLanguage()
+    {
+        var locale = OS.GetLocale();
+        if (!string.IsNullOrWhiteSpace(locale) &&
+            locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+        {
+            return LangZh;
+        }
+
+        var lang = OS.GetLocaleLanguage();
+        if (!string.IsNullOrWhiteSpace(lang) &&
+            lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+        {
+            return LangZh;
+        }
+
+        return LangEn;
+    }
 
     private static readonly Dictionary<string, (string Zh, string En)> _ui = new(StringComparer.Ordinal)
     {
@@ -176,6 +200,7 @@ public static class Match3Loc
         ["build.augments"] = ("本局禁用主题（血蜡封印）", "BANNED THEMES THIS RUN"),
         ["build.gem_legend"] = ("点亮低阶天赋解锁高阶，升至满阶自动触发超武进化与全编圣堂佣兵！", "Unlock higher tiers sequentially — reaching Lv.5 auto-evolves Super-Weapons & full Vanguard squad!"),
         ["prep.title"] = ("本局血月主题筹备", "PRE-RUN THEME PREPARATION"),
+        ["prep.info_banner"] = ("本页展示本局天赋树的激活与封印详情。若觉得偏复杂，直接点击下方「启程狩猎」跳过，完全不影响正常游玩。", "Shows which Talent Trees are active or sealed this run. Feels complex? Click 'Begin Hunt' below to skip — it won't affect normal play."),
         ["prep.core_col"] = ("核心天赋树 ({0} 激活 · {1} 封印)", "CORE TREES ({0} ACTIVE · {1} SEALED)"),
         ["prep.support_col"] = ("辅助天赋树 ({0} 激活 · {1} 封印)", "SUPPORT TREES ({0} ACTIVE · {1} SEALED)"),
         ["prep.reroll"] = ("↻ 免费重掷禁用表 (1)", "↻ Reroll Ban Table (1 Free)"),

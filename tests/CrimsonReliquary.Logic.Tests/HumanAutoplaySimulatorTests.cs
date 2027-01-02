@@ -171,6 +171,7 @@ public sealed class HumanAutoplaySimulatorTests
         host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemStarterClassKey, classId);
         host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, ascension);
         host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemDailyModeKey, false);
+        host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemFirstRunPrepSkippedKey, true);
 
         var session = host.Runtime.SessionManager.ForegroundSession!;
         var board = session.FindByName(Match3Keys.BoardEntityName)!;

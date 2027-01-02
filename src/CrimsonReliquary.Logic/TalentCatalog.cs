@@ -870,9 +870,56 @@ public static class TalentCatalog
     }
 
     /// <summary>
+    ///     Builds a curated, beginner-friendly fixed Theme Ban Table used on the player's
+    ///     very first run (skipping the Pre-Run Theme Ban screen so newcomers jump straight
+    ///     into Match-3 gameplay). Always keeps 5 intuitive Core themes (protecting
+    ///     <paramref name="protectedCoreThemeId" />) and 4 straightforward Support themes active.
+    /// </summary>
+    public static ThemeBanState CreateFirstRunThemeBans(string protectedCoreThemeId)
+    {
+        var curatedCore = new List<string>
+        {
+            "silver_order",
+            "consecrated_pyre",
+            "crimson_covenant",
+            "tempest_judgement",
+            "cathedral_bastion"
+        };
+        if (!string.IsNullOrWhiteSpace(protectedCoreThemeId)
+            && FindTheme(protectedCoreThemeId) is { Category: ThemeCategory.Core }
+            && !curatedCore.Contains(protectedCoreThemeId, StringComparer.Ordinal))
+        {
+            curatedCore[^1] = protectedCoreThemeId;
+        }
+
+        var curatedSupport = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "gilded_market",
+            "relic_smithing",
+            "blood_alchemy",
+            "astral_cartography"
+        };
+
+        var activeSet = new HashSet<string>(curatedCore, StringComparer.Ordinal);
+        activeSet.UnionWith(curatedSupport);
+
+        var active = ImmutableArray.CreateBuilder<string>(activeSet.Count);
+        var banned = ImmutableArray.CreateBuilder<string>(_themes.Length - activeSet.Count);
+        foreach (var theme in _themes)
+        {
+            if (activeSet.Contains(theme.Id))
+                active.Add(theme.Id);
+            else
+                banned.Add(theme.Id);
+        }
+
+        return new ThemeBanState(active.MoveToImmutable(), banned.MoveToImmutable(), RerollsRemaining: 0, PrepOpen: false);
+    }
+
+    /// <summary>
     ///     Deterministically generates a Pre-Run Theme Ban Table:
-    ///     bans 2 of 6 Core Themes (never banning <paramref name="protectedCoreThemeId" />)
-    ///     and 1 of 4 Support Themes, leaving 4 Active Core + 3 Active Support = 74 active nodes.
+    ///     bans 3 of 8 Core Themes (never banning <paramref name="protectedCoreThemeId" />)
+    ///     and 2 of 6 Support Themes, leaving 5 Active Core + 4 Active Support = 94 active nodes.
     /// </summary>
     public static ThemeBanState GenerateThemeBans(
         string protectedCoreThemeId,

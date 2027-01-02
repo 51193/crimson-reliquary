@@ -246,6 +246,7 @@ public static class Match3Keys
     public const string SystemLangKey = "match3.lang";
     public const string SystemAscensionKey = "match3.ascension";
     public const string SystemOnboardingDismissedKey = "match3.onboarding_dismissed";
+    public const string SystemFirstRunPrepSkippedKey = "match3.first_run_prep_skipped";
     public const string SystemHighestClearedAscensionKey = "match3.highest_cleared_ascension";
     public const string SystemOrreryIntroPendingKey = "match3.orrery_intro_pending";
     public const string SystemStarterClassKey = "match3.starter_class";
