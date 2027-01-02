@@ -64,7 +64,7 @@ public partial class Match3VisualAuditRunner : Node
             case 0:
                 // Shot 1: Seated Main Menu at A0 Silver Moon Vigil (0 Orrery pips, silver moon, golden candles)
                 _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 0);
-                _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemHighestClearedAscensionKey, 8);
+                _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemHighestClearedAscensionKey, Match3Keys.MaxAscensionLevel);
                 battle.SetData(Match3Keys.BattleAscension, 0);
                 Match3EffectsController.AuditTransitionOverride = 0f;
                 Match3EffectsController.AuditShroudHoverOverride = 0f;
@@ -81,32 +81,32 @@ public partial class Match3VisualAuditRunner : Node
 
             case 1:
                 SaveShot("01_menu_a0.png");
-                // Shot 2: Seated Main Menu at A6 Iron Poise (partial eclipse shadow + bats + 6 lit Orrery pips + amber-crimson candles)
-                _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 6);
-                Match3EffectsController.TargetAscension = 6;
+                // Shot 2: Seated Main Menu at A2 (partial eclipse shadow + bats + 2 lit Orrery pips + amber-crimson candles)
+                _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 2);
+                Match3EffectsController.TargetAscension = 2;
                 _step = 2;
                 _waitFrames = 16;
                 break;
 
             case 2:
-                SaveShot("02_menu_a6_eclipse.png");
-                // Shot 3: Seated Main Menu at A15 Final Blood Eclipse (Black-Core Eclipse Corona + lightning + red candles + all 15 lit Orrery pips)
-                _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 15);
-                Match3EffectsController.TargetAscension = 15;
+                SaveShot("02_menu_a2_eclipse.png");
+                // Shot 3: Seated Main Menu at A5 Final Blood Eclipse (Black-Core Eclipse Corona + lightning + red candles + all 5 lit Orrery pips)
+                _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, Match3Keys.MaxAscensionLevel);
+                Match3EffectsController.TargetAscension = Match3Keys.MaxAscensionLevel;
                 _step = 3;
                 _waitFrames = 16;
                 break;
 
             case 3:
-                SaveShot("03_menu_a15_blood_eclipse.png");
-                // Shot 3b: Open 15-Tier Blood Pact Codex over A15 study
+                SaveShot("03_menu_a5_blood_eclipse.png");
+                // Shot 3b: Open Blood Pact Codex over A5 study
                 DiegeticMainMenuController.AuditForceCodexOpen = true;
                 _step = 31;
                 _waitFrames = 10;
                 break;
 
             case 31:
-                SaveShot("03b_menu_a15_codex.png");
+                SaveShot("03b_menu_a5_codex.png");
                 DiegeticMainMenuController.AuditForceCodexOpen = false;
                 // Restore A0 for seamless cloth-lift transitions & overhead gameplay action
                 _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 0);
@@ -148,16 +148,16 @@ public partial class Match3VisualAuditRunner : Node
 
             case 61:
                 SaveShot("06_gameplay_action.png");
-                // Shot 6b: A15 Blood Moon Late-Game Horde + Bloodstones + A8 2-Layer Locks + A13 Chromatic Ward Elites
+                // Shot 6b: A5 Blood Moon Late-Game Horde + Bloodstones + 2-Layer Locks + Chromatic Ward Elites
                 //          + Per-column crimson chute glow (cols 2 & 6) + Proximity Heavy Eyelids Danger Cue!
-                _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 15);
-                battle.SetData(Match3Keys.BattleAscension, 15);
+                _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, Match3Keys.MaxAscensionLevel);
+                battle.SetData(Match3Keys.BattleAscension, Match3Keys.MaxAscensionLevel);
                 battle.SetData(Match3Keys.BattleStage, 8);
                 battle.SetData(Match3Keys.BattleStageQuota, BattleRules.EnemyQuotaForStage(8));
                 battle.SetData(Match3Keys.BattleStageKills, 54);
                 battle.SetData(Match3Keys.BattleSanctumMaxHp, 4);
                 battle.SetData(Match3Keys.BattleSanctumHp, 3);
-                Match3EffectsController.TargetAscension = 15;
+                Match3EffectsController.TargetAscension = Match3Keys.MaxAscensionLevel;
                 Match3EffectsController.AuditDispenserColumnsMask = (1 << 2) | (1 << 6);
                 Match3EffectsController.AuditDangerOverride = 0.36f;
                 Match3EffectsController.AuditHitFlashOverride = 0f;
@@ -299,7 +299,7 @@ public partial class Match3VisualAuditRunner : Node
     private static void SeedLateGameBloodMoonHorde(Origo.Core.Abstractions.Entity.ISndEntity battle)
     {
         var horde = new System.Collections.Generic.List<BattleEnemyState>(38);
-        var boss = BattleRules.CreateBoss(500, 9, ascension: 15);
+        var boss = BattleRules.CreateBoss(500, 9, ascension: Match3Keys.MaxAscensionLevel);
         boss.PosX = 4.6f;
         boss.PosY = 0.25f;
         boss.Hp = (int)(boss.MaxHp * 0.72f);
@@ -312,7 +312,7 @@ public partial class Match3VisualAuditRunner : Node
             var ring = 3.15f + (i % 5) * 0.68f;
             var x = MathF.Cos(angle) * ring;
             var y = MathF.Sin(angle) * ring;
-            var e = BattleRules.CreateEnemy(600 + i, 8, overrideX: x, overrideY: y, ascension: 15);
+            var e = BattleRules.CreateEnemy(600 + i, 8, overrideX: x, overrideY: y, ascension: Match3Keys.MaxAscensionLevel);
             if (i % 4 == 0)
                 e.Hp = Math.Max(1, (int)(e.MaxHp * 0.58f));
             horde.Add(e);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CrimsonReliquary.Logic;
 using Godot;
 
 namespace CrimsonReliquary;
@@ -1764,9 +1765,9 @@ public static class GothicStudySceneBuilder
             BaseEmission = 0.18f
         });
 
-        // 3. CONTINUE LAST RUN -> Embossed Leather Chronicle Grimoire on RIGHT side (unified Y = -8.74, > 0.90 units clear of cloth hem!)
-        var contPos = new Vector3(14.55f, -8.74f, deskTopZ + 0.24f);
-        var contNode = new Node3D { Name = "MenuArtifact_Continue", Position = contPos, RotationDegrees = new Vector3(0f, 0f, -9f) };
+        // 3. CONTINUE LAST RUN -> Embossed Leather Chronicle Grimoire seated right next to Save Scrolls on LEFT side (unified Y = -8.74)
+        var contPos = new Vector3(0.65f, -8.74f, deskTopZ + 0.24f);
+        var contNode = new Node3D { Name = "MenuArtifact_Continue", Position = contPos, RotationDegrees = new Vector3(0f, 0f, 6f) };
         root.AddChild(contNode);
         AddContactShadow(contNode, 3.6f, 3.9f, -0.225f);
         var contAccent = CreateAccentMat(new Color(0.86f, 0.68f, 0.34f), 0.16f);
@@ -1871,7 +1872,7 @@ public static class GothicStudySceneBuilder
             ActionId = "continue",
             Root = contNode,
             BasePos = contPos,
-            BaseRotDeg = new Vector3(0f, 0f, -9f),
+            BaseRotDeg = new Vector3(0f, 0f, 6f),
             HitCenter = contPos + new Vector3(0f, 0f, 0.25f),
             HitRadius = 1.90f,
             Nameplate = contLbl,
@@ -2042,13 +2043,13 @@ public static class GothicStudySceneBuilder
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
 
-        // 15 sculpted perimeter jewel notch pips arranged clockwise around the brass bezel (A1..A15 ignite sequentially!)
-        var orreryPipMaterials = new List<StandardMaterial3D>(15);
-        var pipBezelMesh = new CylinderMesh { TopRadius = 0.068f, BottomRadius = 0.082f, Height = 0.06f, RadialSegments = 8 };
-        var pipGemMesh = new SphereMesh { Radius = 0.052f, Height = 0.104f, RadialSegments = 8, Rings = 6 };
-        for (var p = 0; p < 15; p++)
+        // 5 sculpted perimeter jewel notch pips arranged clockwise around the brass bezel (A1..A5 ignite sequentially!)
+        var orreryPipMaterials = new List<StandardMaterial3D>(Match3Keys.MaxAscensionLevel);
+        var pipBezelMesh = new CylinderMesh { TopRadius = 0.088f, BottomRadius = 0.105f, Height = 0.065f, RadialSegments = 10 };
+        var pipGemMesh = new SphereMesh { Radius = 0.068f, Height = 0.136f, RadialSegments = 10, Rings = 6 };
+        for (var p = 0; p < Match3Keys.MaxAscensionLevel; p++)
         {
-            var angle = Mathf.DegToRad(90f - p * (360f / 15f));
+            var angle = Mathf.DegToRad(90f - p * (360f / Match3Keys.MaxAscensionLevel));
             var px = MathF.Cos(angle) * 1.13f;
             var py = MathF.Sin(angle) * 1.13f;
             diffNode.AddChild(new MeshInstance3D
@@ -2196,9 +2197,9 @@ public static class GothicStudySceneBuilder
             BaseEmission = 0.52f
         });
 
-        // 6. LANGUAGE TOGGLE (ZH / EN) -> Illuminated Manuscript Folio + Inkwell & Quill (unified Y = -8.74, ZERO cloth hem clipping!)
-        var langPos = new Vector3(0.65f, -8.74f, deskTopZ + 0.10f);
-        var langNode = new Node3D { Name = "MenuArtifact_Language", Position = langPos, RotationDegrees = new Vector3(0f, 0f, 6f) };
+        // 6. LANGUAGE TOGGLE (ZH / EN) -> Illuminated Manuscript Folio + Inkwell & Quill on RIGHT side (unified Y = -8.74)
+        var langPos = new Vector3(14.55f, -8.74f, deskTopZ + 0.10f);
+        var langNode = new Node3D { Name = "MenuArtifact_Language", Position = langPos, RotationDegrees = new Vector3(0f, 0f, -8f) };
         root.AddChild(langNode);
         AddContactShadow(langNode, 3.6f, 3.6f, -0.085f);
         var langAccent = CreateAccentMat(new Color(0.95f, 0.84f, 0.52f), 0.20f);
@@ -2304,7 +2305,7 @@ public static class GothicStudySceneBuilder
             ActionId = "language",
             Root = langNode,
             BasePos = langPos,
-            BaseRotDeg = new Vector3(0f, 0f, 6f),
+            BaseRotDeg = new Vector3(0f, 0f, -8f),
             HitCenter = langPos + new Vector3(-0.10f, 0f, 0.40f),
             HitRadius = 1.90f,
             Nameplate = langLbl,

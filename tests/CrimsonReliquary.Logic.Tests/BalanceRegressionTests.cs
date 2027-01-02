@@ -291,9 +291,9 @@ public sealed class BalanceRegressionTests
         Assert.Equal(56, Match3Balance.ComputeScrollBaseCost(1));
         Assert.Equal(78, Match3Balance.ComputeScrollBaseCost(2));
         Assert.Equal(4, ArsenalCatalog.DefaultEvolveLevel);
-        Assert.Equal(16, Match3Balance.AllAscensionTiers.Count);
-        Assert.Equal(10, Match3Balance.ComputeMaxLockedTiles(ascension: 10, 9));
-        Assert.Equal(12, Match3Balance.ComputeMaxLockedTiles(ascension: 10, 10));
+        Assert.Equal(6, Match3Balance.AllAscensionTiers.Count);
+        Assert.Equal(10, Match3Balance.ComputeMaxLockedTiles(ascension: 3, 9));
+        Assert.Equal(12, Match3Balance.ComputeMaxLockedTiles(ascension: 3, 10));
 
         Assert.Equal(1.0f, ArsenalCatalog.DamageMultiplierForCopies(1));
         Assert.Equal(1.70f, ArsenalCatalog.DamageMultiplierForCopies(2));
@@ -301,12 +301,12 @@ public sealed class BalanceRegressionTests
         Assert.Equal(2.75f, ArsenalCatalog.DamageMultiplierForCopies(4));
 
         var a0Mob = BattleRules.CreateEnemy(id: 4, stage: 5, ascension: 0);
-        var a15Mob = BattleRules.CreateEnemy(id: 4, stage: 5, ascension: 15);
-        Assert.True(a15Mob.MaxHp > a0Mob.MaxHp * 1.45f);
+        var a5Mob = BattleRules.CreateEnemy(id: 4, stage: 5, ascension: 5);
+        Assert.True(a5Mob.MaxHp > a0Mob.MaxHp * 1.30f);
 
         var a0Boss = BattleRules.CreateBoss(id: 99, stage: 9, ascension: 0);
-        var a15Boss = BattleRules.CreateBoss(id: 99, stage: 9, ascension: 15);
-        Assert.True(a15Boss.MaxHp > a0Boss.MaxHp * 1.50f);
+        var a5Boss = BattleRules.CreateBoss(id: 99, stage: 9, ascension: 5);
+        Assert.True(a5Boss.MaxHp > a0Boss.MaxHp * 1.55f);
 
         // Once stageScrollBought == true, RollShopOffers must not offer another hextech_scroll during that shop visit.
         var rng = new Random(7);
@@ -318,39 +318,39 @@ public sealed class BalanceRegressionTests
     }
 
     [Fact]
-    public void AscensionTiers_EnforceCoreMechanicRulesAcrossA2ToA15()
+    public void AscensionTiers_EnforceCoreMechanicRulesAcrossA1ToA5()
     {
-        // A2: Starting Sanctum HP = 4; A4: Reroll cost = 8, Price x1.15; A9: Evolve bonus +1; A15: Double-Lord & no auto-heal.
+        // Compact A0..A5 ladder: A2 Sanctum HP=4 & reroll 6g, A3 2-layer curses & Evolve bonus +1, A5 Double-Lord & no auto-heal.
         Assert.Equal(5, Match3Balance.GetProfile(0).StartingSanctumHp);
         Assert.Equal(4, Match3Balance.GetProfile(2).StartingSanctumHp);
-        Assert.Equal(8, Match3Balance.GetProfile(4).ShopBaseRerollCost);
-        Assert.Equal(2, Match3Balance.GetProfile(8).CurseSealLayers);
-        Assert.Equal(1, Match3Balance.GetProfile(9).WeaponEvolveLevelBonus);
-        Assert.True(Match3Balance.GetProfile(15).FinalDoubleLordTrial);
-        Assert.True(Match3Balance.GetProfile(15).DisableStageAutoHeal);
+        Assert.Equal(6, Match3Balance.GetProfile(2).ShopBaseRerollCost);
+        Assert.Equal(2, Match3Balance.GetProfile(3).CurseSealLayers);
+        Assert.Equal(1, Match3Balance.GetProfile(3).WeaponEvolveLevelBonus);
+        Assert.True(Match3Balance.GetProfile(5).FinalDoubleLordTrial);
+        Assert.True(Match3Balance.GetProfile(5).DisableStageAutoHeal);
 
-        // A6: Elite knockback triggers temporary Iron Poise armor (-40% damage taken) and tighter knockback factor.
+        // A2: Elite knockback triggers temporary Iron Poise armor (-40% damage taken) and tighter knockback factor.
         var elite = new BattleEnemyState { Id = 80, Kind = BattleEnemyKind.Golem, Hp = 500, MaxHp = 500, PosX = 3.0f, PosY = 0f, IsElite = true };
         elite.SyncDistance();
-        BattleRules.KnockbackAll([elite], 1.0f, ascension: 6);
-        Assert.True(elite.PoiseArmorTimer > 1.0f, "A6 Elite must gain Iron Poise armor when knocked back.");
+        BattleRules.KnockbackAll([elite], 1.0f, ascension: 2);
+        Assert.True(elite.PoiseArmorTimer > 1.0f, "A2 Elite must gain Iron Poise armor when knocked back.");
 
-        // A11: Scarlet Frenzy accelerates foes within inner Sanctum ring.
-        var near = new BattleEnemyState { Id = 81, Kind = BattleEnemyKind.Goblin, Hp = 40, MaxHp = 40, PosX = 2.0f, PosY = 0f, Speed = 0.5f };
+        // A4: Scarlet Frenzy accelerates foes within inner Sanctum ring.
+        var near = new BattleEnemyState { Id = 81, Kind = BattleEnemyKind.Goblin, Hp = 40, MaxHp = 40, PosX = 2.6f, PosY = 0f, Speed = 0.5f };
         var far = new BattleEnemyState { Id = 82, Kind = BattleEnemyKind.Goblin, Hp = 40, MaxHp = 40, PosX = 5.0f, PosY = 0f, Speed = 0.5f };
         BattleRules.AdvanceEnemies([near, far], 0.5f, scarletFrenzy: true);
         Assert.True(near.InFrenzy);
         Assert.False(far.InFrenzy);
-        Assert.True((2.0f - near.Distance) > (5.0f - far.Distance) * 1.35f);
+        Assert.True((2.6f - near.Distance) > (5.0f - far.Distance) * 1.22f);
 
-        // A12: Wax-sealed bay generated when sealOneBay=true.
+        // A4: Wax-sealed bay generated when sealOneBay=true.
         var rng = new Random(19);
         var sealedOffers = ArsenalCatalog.RollShopOffers([], [], [], [], 3, 4, 4, 1.15f, max => rng.Next(max), sealOneBay: true);
         Assert.Equal(1, sealedOffers.Count(static o => o.WaxSealed));
 
-        // A13: Chromatic Ward Elite takes 2.0x break damage from matching color vs 0.65x from mismatched color.
-        var wardEliteA = BattleRules.CreateEnemy(id: 12, stage: 5, overrideX: 3.0f, overrideY: 0f, ascension: 13, kindOverride: BattleEnemyKind.Golem);
-        var wardEliteB = BattleRules.CreateEnemy(id: 12, stage: 5, overrideX: 3.0f, overrideY: 0f, ascension: 13, kindOverride: BattleEnemyKind.Golem);
+        // A4: Chromatic Ward Elite takes 2.0x break damage from matching color vs 0.65x from mismatched color.
+        var wardEliteA = BattleRules.CreateEnemy(id: 12, stage: 5, overrideX: 3.0f, overrideY: 0f, ascension: 4, kindOverride: BattleEnemyKind.Golem);
+        var wardEliteB = BattleRules.CreateEnemy(id: 12, stage: 5, overrideX: 3.0f, overrideY: 0f, ascension: 4, kindOverride: BattleEnemyKind.Golem);
         Assert.True(wardEliteA.WardColor is >= 0 and <= 3 && wardEliteA.WardHp > 0);
         var matchColor = wardEliteA.WardColor;
         var wrongColor = (matchColor + 1) % 4;
@@ -358,38 +358,38 @@ public sealed class BalanceRegressionTests
         BattleRules.ApplyDamage([wardEliteB], 60, out _, attackColor: wrongColor);
         Assert.True(wardEliteA.WardHp < wardEliteB.WardHp, "Matching gem color must shred Chromatic Ward faster.");
 
-        // A7: Shared draft reroll pool + A10 Bloodstone unswappable + A14 Boss Phase-2 mechanic via live OrigoHost.
+        // A3 shared reroll + A5 Boss Phase-2 mechanic via live OrigoHost.
         using var host = CreateBattleHost("ascension-mechanics-e2e");
-        host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 14);
+        host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 5);
         var session = host.Runtime.SessionManager.ForegroundSession!;
         var board = session.FindByName(Match3Keys.BoardEntityName)!;
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
         battle.InvokeStrategy(Match3Keys.BattleResetActive);
-        Assert.Equal(14, battle.GetData<int>(Match3Keys.BattleAscension));
+        Assert.Equal(5, battle.GetData<int>(Match3Keys.BattleAscension));
         Assert.Equal(4, battle.GetData<int>(Match3Keys.BattleSanctumMaxHp));
-        Assert.Equal(1, battle.GetData<int>(Match3Keys.AugmentsRerollsLeft)); // A7 shared 1-reroll pool
+        Assert.Equal(1, battle.GetData<int>(Match3Keys.AugmentsRerollsLeft)); // A3 shared 1-reroll pool
 
-        // Pick first augment, then verify A14 Boss Phase-2 spawns Bloodstones/escorts below 55% HP.
+        // Pick first augment, then verify A5 Boss Phase-2 spawns Bloodstones/escorts below 55% HP.
         var choices = battle.GetData(Match3Keys.AugmentsPendingChoicesKey).Items;
         battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(choices[0])));
-        var boss = BattleRules.CreateBoss(id: 700, stage: 3, ascension: 14);
+        var boss = BattleRules.CreateBoss(id: 700, stage: 3, ascension: 5);
         boss.Hp = (int)(boss.MaxHp * 0.45f);
         battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([boss]));
         host.DriveFrame(0.05);
 
         Assert.Equal(1, battle.GetData<int>(Match3Keys.BattleBossPhase2Seq));
         var enemiesAfterPhase2 = BattleRules.DeserializeEnemies(battle.GetData<string>(Match3Keys.BattleEnemiesJson));
-        Assert.True(enemiesAfterPhase2.Count >= 5, "A14 Gargoyle King Phase-2 must summon Bat-Fiend escorts.");
+        Assert.True(enemiesAfterPhase2.Count >= 5, "A5 Gargoyle King Phase-2 must summon Bat-Fiend escorts.");
         var hasBloodstone = session.GetEntities().Any(static e =>
             !e.IsPendingKill && e.TryGetData<bool>(Match3Keys.TileBloodstone, out var bs) && bs);
-        Assert.True(hasBloodstone, "A14 Gargoyle King Phase-2 must drop Bloodstone obstacles onto the board.");
+        Assert.True(hasBloodstone, "A5 Gargoyle King Phase-2 must drop Bloodstone obstacles onto the board.");
     }
 
     [Fact]
-    public void Ascension8And10_DoubleLayerCurseCracksAndBloodstoneShattersForGoldAndCd()
+    public void Ascension3_DoubleLayerCurseCracksAndBloodstoneShattersForGoldAndCd()
     {
-        using var host = CreateBattleHost("a8-a10-board-test");
-        host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 10);
+        using var host = CreateBattleHost("a3-board-test");
+        host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 3);
         var session = host.Runtime.SessionManager.ForegroundSession!;
         var board = session.FindByName(Match3Keys.BoardEntityName)!;
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
@@ -465,14 +465,14 @@ public sealed class BalanceRegressionTests
         // Calm battlefield tempo: even fastest Bat-Fiend swarmers give generous reaction time across the arena
         // so Match-3 cascades never starve the player of tactical space, while Hero/weapon damage scales in lockstep.
         var a0Bat = BattleRules.CreateEnemy(id: 1, stage: 1, ascension: 0, kindOverride: BattleEnemyKind.Goblin);
-        var a15Bat = BattleRules.CreateEnemy(id: 1, stage: 8, ascension: 15, kindOverride: BattleEnemyKind.Goblin);
-        var a15Boss = BattleRules.CreateBoss(id: 2, stage: 9, ascension: 15);
+        var a5Bat = BattleRules.CreateEnemy(id: 1, stage: 8, ascension: 5, kindOverride: BattleEnemyKind.Goblin);
+        var a5Boss = BattleRules.CreateBoss(id: 2, stage: 9, ascension: 5);
 
-        Assert.True(a0Bat.Speed <= 0.45f, $"A0 Stage 1 Bat-Fiend speed {a0Bat.Speed:F3} exceeded 0.45.");
-        Assert.True(a15Bat.Speed <= 0.65f, $"A15 Stage 8 Bat-Fiend speed {a15Bat.Speed:F3} exceeded 0.65.");
-        Assert.True(a15Boss.Speed <= 0.30f, $"A15 Stage 9 Boss speed {a15Boss.Speed:F3} exceeded 0.30.");
-        Assert.True(BattleRules.SpawnIntervalForWave(1, ascension: 0) >= 3.2f);
-        Assert.True(BattleRules.SpawnIntervalForWave(8, ascension: 15) >= 1.1f);
+        Assert.True(a0Bat.Speed <= 0.36f, $"A0 Stage 1 Bat-Fiend speed {a0Bat.Speed:F3} exceeded 0.36.");
+        Assert.True(a5Bat.Speed <= 0.52f, $"A5 Stage 8 Bat-Fiend speed {a5Bat.Speed:F3} exceeded 0.52.");
+        Assert.True(a5Boss.Speed <= 0.25f, $"A5 Stage 9 Boss speed {a5Boss.Speed:F3} exceeded 0.25.");
+        Assert.True(BattleRules.SpawnIntervalForWave(1, ascension: 0) >= 2.8f);
+        Assert.True(BattleRules.SpawnIntervalForWave(8, ascension: 5) >= 1.0f);
         Assert.Equal(24, BattleRules.ScoreDeltaToDamage(100));
     }
 

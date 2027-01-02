@@ -189,21 +189,25 @@ public sealed class UnifiedTalentAndXpTests
             battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(openingChoices[0])));
             Assert.Empty(battle.GetData(Match3Keys.AugmentsPendingChoicesKey).Items);
 
-            // Kill 2 Elites -> spawns XP crystals (2x20 = 40 XP >= 38 XP Lv.1->2!) + Gold coins!
+            // Kill 4 Elites -> spawns XP crystals (4x20 = 80 XP >= 72 XP Lv.1->2!) + Gold coins!
             var elite1 = new BattleEnemyState { Id = 501, Kind = BattleEnemyKind.Golem, Hp = 10, MaxHp = 10, PosX = 2.5f, PosY = 0f, Speed = 0f, IsElite = true };
             var elite2 = new BattleEnemyState { Id = 502, Kind = BattleEnemyKind.Banshee, Hp = 10, MaxHp = 10, PosX = -2.5f, PosY = 0f, Speed = 0f, IsElite = true };
+            var elite3 = new BattleEnemyState { Id = 504, Kind = BattleEnemyKind.Golem, Hp = 10, MaxHp = 10, PosX = 0f, PosY = 2.5f, Speed = 0f, IsElite = true };
+            var elite4 = new BattleEnemyState { Id = 505, Kind = BattleEnemyKind.Banshee, Hp = 10, MaxHp = 10, PosX = 0f, PosY = -2.5f, Speed = 0f, IsElite = true };
             var anchor = new BattleEnemyState { Id = 503, Kind = BattleEnemyKind.Golem, Hp = 99999, MaxHp = 99999, PosX = 5.8f, PosY = 0f, Speed = 0f, IsElite = true };
             elite1.SyncDistance();
             elite2.SyncDistance();
+            elite3.SyncDistance();
+            elite4.SyncDistance();
             anchor.SyncDistance();
-            battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([elite1, elite2, anchor]));
+            battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([elite1, elite2, elite3, elite4, anchor]));
             var goldBefore = battle.GetData<int>(Match3Keys.BattleGold);
 
-            // Dispatch a board score increment to slay both weak Elites
+            // Dispatch a board score increment to slay all 4 weak Elites
             board.SetData(Match3Keys.BoardCombo, 1);
             board.SetData(Match3Keys.BoardLastClearCount, 4);
             board.SetData(Match3Keys.BoardLastClearedColors, "0,4,0,0,0");
-            board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + 250);
+            board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + 450);
             host.DriveFrame(0.05);
 
             // Drops should exist on the plaza right after kill (during scatter burst)
@@ -282,6 +286,28 @@ public sealed class UnifiedTalentAndXpTests
             Assert.NotNull(aug);
             Assert.NotNull(aug!.ChainBadge);
             Assert.EndsWith($" ({node.DisplayTier}/{node.DisplayMaxTier})", aug.ChainBadge, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void RollShopTalentOffers_PacksItemsContiguouslyLeftToRightTopToBottom()
+    {
+        var rng = new Random(90210);
+        var bans = TalentCatalog.GenerateThemeBans("silver_order", n => rng.Next(n), rerollsRemaining: 1, prepOpen: false);
+        var offers = TalentCatalog.RollShopTalentOffers(
+            previousOffers: [],
+            ownedIds: ["t_cb_1"],
+            activeSkills: [],
+            bans: bans,
+            sanctumHp: 3,
+            maxSanctumHp: 5,
+            priceMultiplier: 1.0f,
+            nextInt: n => rng.Next(n));
+
+        Assert.True(offers.Length >= 6);
+        for (var i = 0; i < offers.Length; i++)
+        {
+            Assert.Equal(i, offers[i].SlotIndex);
         }
     }
 }

@@ -819,8 +819,8 @@ public partial class DiegeticMainMenuController : Node
         _codexHighestLabel.Text = _highestClearedAscension >= 0
             ? Match3Loc.FormatForPlatform($"✦ {string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.codex.highest"), _highestClearedAscension)}")
             : Match3Loc.Tr(_lang, "menu.codex.none_cleared");
-        _codexLeftHeader.Text = Match3Loc.FormatForPlatform(isEn ? "✦ FOLIO I · RISING ECLIPSE (A00 – A07) ✦" : "✦ 卷一 · 初蚀之誓 (A00 – A07) ✦");
-        _codexRightHeader.Text = Match3Loc.FormatForPlatform(isEn ? "✦ FOLIO II · BLOOD MOON APEX (A08 – A15) ✦" : "✦ 卷二 · 血月终章 (A08 – A15) ✦");
+        _codexLeftHeader.Text = Match3Loc.FormatForPlatform(isEn ? "✦ TIERS A0 – A2 · RISING ECLIPSE ✦" : "✦ 卷一 · 初蚀试炼 (A0 – A2) ✦");
+        _codexRightHeader.Text = Match3Loc.FormatForPlatform(isEn ? "✦ TIERS A3 – A5 · FINAL BLOOD ECLIPSE ✦" : "✦ 卷二 · 终焉血蚀 (A3 – A5) ✦");
         _codexPrevBtn.Text = Match3Loc.FormatForPlatform(isEn ? "◀ Lower Tier" : "◀ 降低蚀度");
         _codexPrevBtn.Modulate = _ascension <= 0 ? new Color(0.58f, 0.56f, 0.60f, 0.82f) : Colors.White;
         _codexCloseBtn.Text = Match3Loc.Tr(_lang, "menu.codex.close");
@@ -940,7 +940,7 @@ public partial class DiegeticMainMenuController : Node
                     : new Color(0.64f, 0.60f, 0.58f));
             rowVBox.AddChild(descLbl);
 
-            var targetCol = level < 8 ? _codexLeftCol : _codexRightCol;
+            var targetCol = level < 3 ? _codexLeftCol : _codexRightCol;
             targetCol.AddChild(rowBtn);
         }
     }
@@ -1262,7 +1262,7 @@ public partial class DiegeticMainMenuController : Node
                 .Lerp(new Color(0.98f, 0.24f, 0.12f, 0.44f), bloodBlend);
         }
 
-        // Drive all 15 perimeter jewel notch pips + central Black-Core Eclipse Orb on the 3D Orrery Dial!
+        // Drive all 5 perimeter jewel notch pips + central Black-Core Eclipse Orb on the 3D Orrery Dial!
         for (var p = 0; p < _rig.OrreryPipMaterials.Count; p++)
         {
             var pipMat = _rig.OrreryPipMaterials[p];
@@ -1277,15 +1277,12 @@ public partial class DiegeticMainMenuController : Node
             }
             else
             {
-                // Sequential tier chroma: Pips 1-4 pale silver-gold -> Pips 5-9 ember vermilion -> Pips 10-15 blood crimson!
-                Color pipCol;
-                if (p < 4)
-                    pipCol = new Color(0.84f, 0.90f, 1.0f).Lerp(new Color(1.0f, 0.78f, 0.36f), p / 4f);
-                else if (p < 9)
-                    pipCol = new Color(1.0f, 0.72f, 0.28f).Lerp(new Color(1.0f, 0.28f, 0.16f), (p - 4) / 5f);
-                else
-                    pipCol = new Color(1.0f, 0.22f, 0.18f).Lerp(new Color(1.0f, 0.06f, 0.14f), (p - 9) / 6f);
-                var pulse = 0.86f + 0.14f * MathF.Sin(_elapsed * 3.4f - p * 0.45f);
+                // Sequential tier chroma across A1..A5: silver-gold -> warm amber -> ember vermilion -> deep blood crimson!
+                var frac = p / (float)Math.Max(1, _rig.OrreryPipMaterials.Count - 1);
+                var pipCol = frac < 0.5f
+                    ? new Color(0.86f, 0.92f, 1.0f).Lerp(new Color(1.0f, 0.72f, 0.26f), frac * 2f)
+                    : new Color(1.0f, 0.72f, 0.26f).Lerp(new Color(1.0f, 0.12f, 0.16f), (frac - 0.5f) * 2f);
+                var pulse = 0.86f + 0.14f * MathF.Sin(_elapsed * 3.4f - p * 0.65f);
                 pipMat.AlbedoColor = pipCol;
                 pipMat.Emission = pipCol;
                 pipMat.EmissionEnergyMultiplier = (p == _ascension - 1 ? 2.45f : 1.55f) * pulse;
@@ -1312,10 +1309,10 @@ public partial class DiegeticMainMenuController : Node
             _rig.OrreryCoronaRingMat.EmissionEnergyMultiplier = coronaT * 3.1f * pulse;
         }
 
-        // Smoothly sweep the cast-brass Celestial Pointer Needle straight onto the active Ascension pip (A1..A15)!
+        // Smoothly sweep the cast-brass Celestial Pointer Needle straight onto the active Ascension pip (A1..A5)!
         if (GodotObject.IsInstanceValid(_rig.OrreryPointerNeedle))
         {
-            var targetDeg = _ascension <= 0 ? 0f : -(_ascension - 1) * (360f / 15f);
+            var targetDeg = _ascension <= 0 ? 0f : -(_ascension - 1) * (360f / Match3Keys.MaxAscensionLevel);
             var curZ = _rig.OrreryPointerNeedle.RotationDegrees.Z;
             var nextZ = Mathf.LerpAngle(Mathf.DegToRad(curZ), Mathf.DegToRad(targetDeg), MathF.Min(1f, dt * 8.5f));
             _rig.OrreryPointerNeedle.RotationDegrees = new Vector3(0f, 0f, Mathf.RadToDeg(nextZ));

@@ -11,7 +11,7 @@ public static class Match3Keys
     public const int DefaultColorCount = 5;
     public const float DefaultCellSize = 1.15f;
     public const int BloodstoneColor = -2;
-    public const int MaxAscensionLevel = 15;
+    public const int MaxAscensionLevel = 5;
 
     // Entity names
     public const string BoardEntityName = "board";
@@ -234,7 +234,7 @@ public static class Match3Keys
 
     // Battle tuning constants (2D plane + 3-Chapter 9-Stage campaign)
     public const float BattleHeroContactDistance = 1.85f;
-    public const int BattleMaxConcurrentEnemies = 72;
+    public const int BattleMaxConcurrentEnemies = 96;
     public const int BattleCampaignMaxStage = 9;
     public const int BattleDefaultSanctumHp = 5;
 

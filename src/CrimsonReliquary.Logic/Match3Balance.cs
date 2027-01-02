@@ -84,11 +84,11 @@ public static class Match3Balance
     /// <summary>Global enemy movement speed multiplier applied while Blood-Moon Eclipse Watch is equipped (-18% slow).</summary>
     public const float EclipseWatchSlowMultiplier = 0.82f;
 
-    /// <summary>Global battlefield tempo factor moderating enemy movement speed (~-32%) for deeper Match-3 reaction space.</summary>
-    public const float BattlefieldTempoScale = 0.68f;
+    /// <summary>Global battlefield tempo factor moderating enemy movement speed (~-51%) for long, generous Match-3 combo play.</summary>
+    public const float BattlefieldTempoScale = 0.485f;
 
-    /// <summary>Base per-cast weapon damage multiplier paired with <see cref="BattlefieldTempoScale" /> so tactical difficulty stays constant.</summary>
-    public const float WeaponBaseDamageFactor = 0.46f;
+    /// <summary>Base per-cast weapon damage multiplier paired with <see cref="BattlefieldTempoScale" /> so tactical difficulty stays balanced.</summary>
+    public const float WeaponBaseDamageFactor = 0.45f;
 
     /// <summary>Base knockback effectiveness multiplier for Elite enemies at Ascension 0..5 (62% resistance).</summary>
     public const float EliteKnockbackResistanceFactor = 0.38f;
@@ -108,7 +108,7 @@ public static class Match3Balance
     /// <summary>Active skill cooldown reduction in seconds awarded for shattering a Bloodstone at Ascension 10+.</summary>
     public const float BloodstoneShatterCooldownReduce = 1.5f;
 
-    /// <summary>Inner arena radius below which enemies enter Scarlet Frenzy (+45% speed) at Ascension 11+.</summary>
+    /// <summary>Inner arena radius below which enemies enter Scarlet Frenzy (+28% speed) at Ascension 4+.</summary>
     public const float ScarletFrenzyRadius = 3.25f;
 
     /// <summary>Base knockback effectiveness multiplier for Chapter Bosses (88% knockback resistance).</summary>
@@ -122,22 +122,12 @@ public static class Match3Balance
 
     private static readonly AscensionTierDefinition[] _ascensionTiers =
     [
-        new(0, "asc_0", "Silver Moon Vigil", "Baseline 9-stage campaign under cold moonlight."),
-        new(1, "asc_1", "Rising Horde", "Elites mix earlier & denser into waves (+6% foe HP)."),
-        new(2, "asc_2", "Dimmed Sanctum", "Starting Sanctum Shield Max HP reduced from 5 to 4."),
-        new(3, "asc_3", "Spreading Curses", "Max Cursed Locks +2; Stages 2+ open with 2 pre-locked tiles."),
-        new(4, "asc_4", "Greedy Black Market", "Black Market prices +15%; reroll starting cost raised to 8g."),
-        new(5, "asc_5", "Crimson Tide", "Faster wave surges, larger packs, and swifter approaching hordes."),
-        new(6, "asc_6", "Iron Poise", "Elites gain 78% knockback resistance & 1.6s -40% armor when knocked back."),
-        new(7, "asc_7", "Eclipse Tithe", "No-Hit gold bonus halved; Augment Draft shares 1 free reroll pool."),
-        new(8, "asc_8", "Double-Sealed Curses", "Enemy Cursed Locks gain 2 seal layers (crack once, purify twice)."),
-        new(9, "asc_9", "Blood-Pact Evolution", "Weapon evolution requires Lv.5 (Lv.4 w/ Smith); evolved hits gain +15% execute."),
-        new(10, "asc_10", "Bloodstone Corruption", "Unswappable Bloodstones spawn mid-stage; shatter nearby for +3g & -1.5s CD."),
-        new(11, "asc_11", "Scarlet Frenzy", "Foes sprint +45% faster near the Sanctum; tighter Boss DPS cap."),
-        new(12, "asc_12", "Wax-Sealed Shelf", "One random Black Market bay is blood-wax sealed (+4g to unseal)."),
-        new(13, "asc_13", "Chromatic Ward Elites", "Elites spawn with colored gem shields (2x break w/ matching gem/merc)."),
-        new(14, "asc_14", "Cataclysmic Lords", "All 3 Chapter Bosses trigger signature Phase-2 mechanics below 55% HP."),
-        new(15, "asc_15", "Final Blood Eclipse", "Stage 9 Double-Lord Endgame Trial after Dracula; no free stage-clear heal.")
+        new(0, "asc_0", "Silver Moon Vigil", "Baseline 9-stage hunt under cold silver moonlight (5 Sanctum HP)."),
+        new(1, "asc_1", "Rising Eclipse", "Earlier & denser elites; Max Cursed Locks +2 (Stages 2+ open with 2 locks); swifter packs."),
+        new(2, "asc_2", "Crimson Tithe", "Sanctum Shield 5->4; Black Market prices +15% & reroll 6g; Elites gain 78% KB poise & armor."),
+        new(3, "asc_3", "Double-Sealed Curses", "2-layer Cursed Locks; mid-stage Bloodstones (+3g & -1.5s CD); shared draft reroll."),
+        new(4, "asc_4", "Scarlet Frenzy", "Enemies sprint +28% near Sanctum; Chromatic Ward Elites; 1 Wax-Sealed Shop bay (+4g)."),
+        new(5, "asc_5", "Final Blood Eclipse", "Boss Phase-2 abilities below 55% HP; Stage 9 Double-Lord Trial; no free stage-clear heal.")
     ];
 
     private static readonly AscensionProfile[] _profiles = BuildAscensionProfiles();
@@ -213,12 +203,14 @@ public static class Match3Balance
         for (var a = 0; a <= Match3Keys.MaxAscensionLevel; a++)
         {
             var e = a / (float)Match3Keys.MaxAscensionLevel;
-            var enemyHp = a == 0 ? 1.0f : (1.03f + a * 0.042f);
-            var enemySpeed = a == 0 ? 1.05f : (1.05f + (a >= 5 ? 0.05f : 0f) + a * 0.014f);
-            var bossHp = a == 0 ? 1.0f : (1.06f + a * 0.055f);
-            var spawnMult = a < 5 ? MathF.Max(0.94f, 1.0f - a * 0.015f) : MathF.Max(0.82f, 0.92f - (a - 5) * 0.010f);
-            var curseMult = a >= 8 ? 0.78f : (a >= 3 ? 0.88f : 1.0f);
-            var dpsCap = a >= 11 ? 0.11f : (a >= 5 ? 0.125f : 0.14f);
+            // Compact 6-tier Ascension ladder (A0..A5): each +1 tier packs ~3x the old A0..A15 progression
+            // while keeping enemy speed calm enough for Match-3-first gameplay (calibrated via headless Monte Carlo).
+            var enemyHp = a == 0 ? 1.0f : (1.0f + a * 0.072f);
+            var enemySpeed = 1.0f + a * 0.032f;
+            var bossHp = a == 0 ? 1.0f : (1.0f + a * 0.130f);
+            var spawnMult = MathF.Max(0.88f, 1.0f - a * 0.024f);
+            var curseMult = a >= 3 ? 0.78f : (a >= 1 ? 0.88f : 1.0f);
+            var dpsCap = a >= 4 ? 0.115f : (a >= 2 ? 0.128f : 0.14f);
 
             list[a] = new AscensionProfile(
                 Ascension: a,
@@ -227,30 +219,30 @@ public static class Match3Balance
                 EnemySpeedMultiplier: enemySpeed,
                 BossHpMultiplier: bossHp,
                 StartingSanctumHp: a >= 2 ? 4 : Match3Keys.BattleDefaultSanctumHp,
-                MaxLockedTiles: a >= 3 ? 8 : 6,
-                OpeningLockedTilesPerStage: a >= 3 ? 2 : 0,
-                ShopPriceMultiplier: a >= 4 ? 1.15f : 1.0f,
-                ShopBaseRerollCost: a >= 4 ? 8 : 4,
-                BossFreezeSpeedFactor: Math.Clamp(0.30f + a * 0.014f, 0.30f, 0.51f),
+                MaxLockedTiles: a >= 1 ? 8 : 6,
+                OpeningLockedTilesPerStage: a >= 1 ? 2 : 0,
+                ShopPriceMultiplier: a >= 2 ? 1.15f : 1.0f,
+                ShopBaseRerollCost: a >= 2 ? 6 : 4,
+                BossFreezeSpeedFactor: Math.Clamp(0.30f + a * 0.042f, 0.30f, 0.51f),
                 BossDpsWindowRatio: dpsCap,
                 SpawnIntervalMultiplier: spawnMult,
-                PackSizeBonus: a >= 12 ? 2 : (a >= 5 ? 1 : 0),
+                PackSizeBonus: a >= 4 ? 2 : (a >= 2 ? 1 : 0),
                 CurseIntervalMultiplier: curseMult,
                 EarlyDenseElites: a >= 1,
-                EliteKnockbackFactor: a >= 6 ? Ascension6EliteKnockbackFactor : EliteKnockbackResistanceFactor,
-                EliteKnockbackPoiseArmor: a >= 6,
-                NoHitBonusMultiplier: a >= 7 ? 0.5f : 1.0f,
-                SharedDraftReroll: a >= 7,
-                CurseSealLayers: a >= 8 ? 2 : 1,
-                WeaponEvolveLevelBonus: a >= 9 ? 1 : 0,
-                EvolvedExecuteBonus: a >= 9,
-                BloodstoneCorruption: a >= 10,
-                ScarletFrenzyNearSanctum: a >= 11,
-                WaxSealedShopBay: a >= 12,
-                ChromaticWardElites: a >= 13,
-                BossPhase2Abilities: a >= 14,
-                FinalDoubleLordTrial: a >= 15,
-                DisableStageAutoHeal: a >= 15);
+                EliteKnockbackFactor: a >= 2 ? Ascension6EliteKnockbackFactor : EliteKnockbackResistanceFactor,
+                EliteKnockbackPoiseArmor: a >= 2,
+                NoHitBonusMultiplier: a >= 3 ? 0.5f : 1.0f,
+                SharedDraftReroll: a >= 3,
+                CurseSealLayers: a >= 3 ? 2 : 1,
+                WeaponEvolveLevelBonus: a >= 3 ? 1 : 0,
+                EvolvedExecuteBonus: a >= 3,
+                BloodstoneCorruption: a >= 3,
+                ScarletFrenzyNearSanctum: a >= 4,
+                WaxSealedShopBay: a >= 4,
+                ChromaticWardElites: a >= 4,
+                BossPhase2Abilities: a >= 5,
+                FinalDoubleLordTrial: a >= 5,
+                DisableStageAutoHeal: a >= 5);
         }
 
         return list;

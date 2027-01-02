@@ -323,6 +323,8 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float u_eclipse : hint_range(0.0, 1.0) = 0.0;
+// Inner carved bronze/walnut frame lip of the 9.35x9.35 Battle Arena centered at (11.10, 0.0): [minX, maxX, minY, maxY]
+uniform vec4 u_arena_clip = vec4(6.50, 15.70, -4.60, 4.60);
 
 instance uniform float char_seed = 0.0;
 instance uniform float hit_flash = 0.0;
@@ -334,8 +336,26 @@ instance uniform vec3 outline_color = vec3(0.0);
 instance uniform float outline_strength = 0.0;
 instance uniform float ally_boost = 0.0;
 instance uniform vec3 heraldry_tint = vec3(1.0);
+instance uniform float clip_to_arena = 0.0;
+
+varying vec3 v_world_pos;
+
+void vertex() {
+    v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 void fragment() {
+    float lip_ao = 1.0;
+    if (clip_to_arena > 0.5) {
+        if (v_world_pos.x < u_arena_clip.x || v_world_pos.x > u_arena_clip.y ||
+            v_world_pos.y < u_arena_clip.z || v_world_pos.y > u_arena_clip.w) {
+            discard;
+        }
+        float edge_d = min(
+            min(v_world_pos.x - u_arena_clip.x, u_arena_clip.y - v_world_pos.x),
+            min(v_world_pos.y - u_arena_clip.z, u_arena_clip.w - v_world_pos.y));
+        lip_ao = mix(0.32, 1.0, smoothstep(0.0, 0.34, edge_d));
+    }
     // Gentle organic cloth/wing flutter near the lower/outer silhouette (ZERO rubber stretching!).
     float lower = smoothstep(0.35, 0.92, UV.y);
     float wave = sin(TIME * 4.2 + UV.y * 9.0 + char_seed * 6.28) * 0.0065 * lower * sway_strength;
@@ -432,8 +452,8 @@ void fragment() {
         out_emit = emit;
     }
 
-    ALBEDO = out_albedo;
-    EMISSION = out_emit;
+    ALBEDO = out_albedo * lip_ao;
+    EMISSION = out_emit * lip_ao;
     ROUGHNESS = out_roughness;
 }
 """
