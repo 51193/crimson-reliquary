@@ -292,7 +292,7 @@ public partial class DebugShowcaseController : CanvasLayer
         row3.AddChild(skCd);
 
         // Typography & CJK / Serif test block
-        var serifTest = new Label { Text = "Gothic Display Serif: CRIMSON RELIQUARY · 猩红圣匣 · A0–A15 · ★ ✦ ▶ ◀" };
+        var serifTest = new Label { Text = "Gothic Display Serif: CRIMSON RELIQUARY · 猩红圣匣 · A0–A5 · ★ ✦ ▶ ◀" };
         GothicUiTheme.StyleGildedTitle(serifTest, 24, GothicUiTheme.BrightGold);
         box.AddChild(serifTest);
 

@@ -148,16 +148,16 @@ public static class BattleRules
     /// </summary>
     public static int EnemyQuotaForStage(int stage) => stage switch
     {
-        1 => 28,
-        2 => 40,
-        3 => 44, // + Chapter 1 Boss (Blood Gargoyle King)
-        4 => 64,
-        5 => 82,
-        6 => 74, // + Chapter 2 Boss (Crimson Archbishop)
-        7 => 108,
-        8 => 132,
-        9 => 116, // + Chapter 3 Final Boss (Lord Dracula)
-        _ => Math.Min(320, 140 + (stage - 9) * 26)
+        1 => 62,
+        2 => 86,
+        3 => 94,  // + Chapter 1 Boss (Blood Gargoyle King)
+        4 => 134,
+        5 => 168,
+        6 => 152, // + Chapter 2 Boss (Crimson Archbishop)
+        7 => 215,
+        8 => 255,
+        9 => 225, // + Chapter 3 Final Boss (Lord Dracula)
+        _ => Math.Min(480, 260 + (stage - 9) * 42)
     };
 
     /// <summary>Returns how many swarm foes spawn per wave pulse for <paramref name="stage" /> and <paramref name="ascension" />.</summary>
@@ -165,16 +165,16 @@ public static class BattleRules
     {
         var basePack = stage switch
         {
-            1 => 3,
-            2 => 4,
-            3 => 5,
-            4 => 6,
-            5 => 7,
-            6 => 8,
-            7 => 10,
-            8 => 12,
-            9 => 13,
-            _ => Math.Min(18, 13 + (stage - 9))
+            1 => 4,
+            2 => 6,
+            3 => 8,
+            4 => 10,
+            5 => 12,
+            6 => 13,
+            7 => 15,
+            8 => 18,
+            9 => 20,
+            _ => Math.Min(28, 20 + (stage - 9))
         };
         var bonus = Match3Balance.GetProfile(ascension).PackSizeBonus;
         if (bonus <= 0)
@@ -415,8 +415,8 @@ public static class BattleRules
     /// <summary>Returns the horde pack spawn interval in seconds for <paramref name="stage" /> and <paramref name="ascension" />.</summary>
     public static float SpawnIntervalForWave(int stage, int ascension = 0)
     {
-        var baseInterval = Math.Max(1.45f, 3.55f - Math.Max(0, stage - 1) * 0.24f);
-        return Math.Max(1.12f, baseInterval * Match3Balance.GetProfile(ascension).SpawnIntervalMultiplier);
+        var baseInterval = Math.Max(1.25f, 3.15f - Math.Max(0, stage - 1) * 0.22f);
+        return Math.Max(1.05f, baseInterval * Match3Balance.GetProfile(ascension).SpawnIntervalMultiplier);
     }
 
     /// <summary>
@@ -787,7 +787,7 @@ public static class BattleRules
 
             enemy.SyncDistance();
             enemy.InFrenzy = scarletFrenzy && enemy.Distance <= Match3Balance.ScarletFrenzyRadius && effectiveSpeedMult > 0f;
-            var frenzyMult = enemy.InFrenzy ? 1.45f : 1.0f;
+            var frenzyMult = enemy.InFrenzy ? 1.28f : 1.0f;
             var step = stunned ? 0f : enemy.Speed * effectiveSpeedMult * slowMult * frenzyMult * deltaSeconds;
             if (enemy.Distance > 0.001f)
             {
@@ -873,7 +873,7 @@ public static class BattleRules
     public static int XpRequiredForLevel(int level)
     {
         var l = Math.Max(1, level) - 1;
-        return 38 + l * 28 + l * l * 3;
+        return 72 + l * 54 + l * l * 6;
     }
 
     /// <summary>
@@ -906,19 +906,19 @@ public static class BattleRules
             case BattleEnemyKind.Golem:
             case BattleEnemyKind.Banshee:
                 AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.XpElite, 20, posX, posY, nextInt);
-                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 2, posX, posY, nextInt);
+                AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 1, posX, posY, nextInt);
                 break;
 
             case BattleEnemyKind.Orc:
             case BattleEnemyKind.Splitter:
                 AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.XpMedium, 7, posX, posY, nextInt);
-                if (nextInt(100) < 28)
+                if (nextInt(100) < 16)
                     AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 1, posX, posY, nextInt);
                 break;
 
             default:
                 AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.XpSmall, 3, posX, posY, nextInt);
-                if (nextInt(100) < 14)
+                if (nextInt(100) < 8)
                     AddOrCoalesceDrop(drops, ref nextDropId, BattleDropKind.Gold, 1, posX, posY, nextInt);
                 break;
         }

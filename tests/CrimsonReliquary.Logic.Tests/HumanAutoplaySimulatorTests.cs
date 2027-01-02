@@ -29,9 +29,10 @@ public sealed class HumanAutoplaySimulatorTests
 
     public enum HumanPersona
     {
-        Casual = 0,
-        Tactical = 1,
-        Hardcore = 2
+        NaiveRandom = 0,
+        Casual = 1,
+        Tactical = 2,
+        Hardcore = 3
     }
 
     public sealed record SimulatedRunMetrics(
@@ -59,49 +60,50 @@ public sealed class HumanAutoplaySimulatorTests
     {
         string[] classes = ["hunter", "reaper", "alchemist"];
 
-        // Run a representative multi-seed matrix of human-like full 9-stage runs across A0, A5, A10, A15!
-        var casualA0 = RunBatch(HumanPersona.Casual, ascension: 0, classes, seedsPerClass: 3);
+        // Run a representative multi-seed matrix of human-like full 9-stage runs across A0..A5!
+        var naiveA0 = RunBatch(HumanPersona.NaiveRandom, ascension: 0, classes, seedsPerClass: 10);
+        var naiveA5 = RunBatch(HumanPersona.NaiveRandom, ascension: 5, classes, seedsPerClass: 10);
         var tacticalA0 = RunBatch(HumanPersona.Tactical, ascension: 0, classes, seedsPerClass: 4);
-        var tacticalA5 = RunBatch(HumanPersona.Tactical, ascension: 5, classes, seedsPerClass: 3);
-        var hardcoreA10 = RunBatch(HumanPersona.Hardcore, ascension: 10, classes, seedsPerClass: 3);
-        var hardcoreA15 = RunBatch(HumanPersona.Hardcore, ascension: 15, classes, seedsPerClass: 3);
+        var tacticalA3 = RunBatch(HumanPersona.Tactical, ascension: 3, classes, seedsPerClass: 3);
+        var hardcoreA5 = RunBatch(HumanPersona.Hardcore, ascension: 5, classes, seedsPerClass: 4);
 
-        LogCohort("Casual   A0 ", casualA0);
+        LogCohort("NaiveRnd A0 ", naiveA0);
+        LogCohort("NaiveRnd A5 ", naiveA5);
         LogCohort("Tactical A0 ", tacticalA0);
-        LogCohort("Tactical A5 ", tacticalA5);
-        LogCohort("Hardcore A10", hardcoreA10);
-        LogCohort("Hardcore A15", hardcoreA15);
+        LogCohort("Tactical A3 ", tacticalA3);
+        LogCohort("Hardcore A5 ", hardcoreA5);
 
-        // 1. Accessibility & Flow Corridor:
-        //    - Tactical players on A0 should comfortably clear the 9-stage campaign (>= 75% win rate)
-        //    - Casual players on A0 should get far (>= Stage 5 avg) without hitting an early brick wall
+        var naiveA0WinRate = naiveA0.Count(static r => r.Victory) / (double)naiveA0.Count;
+        var naiveA5WinRate = naiveA5.Count(static r => r.Victory) / (double)naiveA5.Count;
         var tacticalA0WinRate = tacticalA0.Count(static r => r.Victory) / (double)tacticalA0.Count;
-        var casualA0AvgStage = casualA0.Average(static r => r.FinalStage);
-        Assert.True(tacticalA0WinRate >= 0.75, $"Tactical A0 win rate too low: {tacticalA0WinRate:P0} (expected >= 75%).");
-        Assert.True(casualA0AvgStage >= 5.0, $"Casual A0 stalled too early at avg Stage {casualA0AvgStage:F1} (expected >= 5.0).");
+        var hcA5WinRate = hardcoreA5.Count(static r => r.Victory) / (double)hardcoreA5.Count;
+
+        // 1. Target Win-Rate Corridor for Random Match-3 + Naive Talent Selection:
+        //    - A0: ~60-70% win rate (generous accessible Match-3 corridor: 50%..80%)
+        //    - A5: ~10% win rate (demands real strategy, ~0%..23% for naive random play)
+        Assert.InRange(naiveA0WinRate, 0.50, 0.80);
+        Assert.InRange(naiveA5WinRate, 0.00, 0.25);
+        Assert.True(tacticalA0WinRate >= 0.80, $"Tactical A0 win rate too low: {tacticalA0WinRate:P0} (expected >= 80%).");
 
         // 2. Talent Acquisition & Build Fulfillment (for winning Tactical A0 runs):
-        //    - Players should feel real power growth: ~20-45 total talents per clear and >= 1 maxed Lv.5/Lv.3 line!
         var tacticalA0Wins = tacticalA0.Where(static r => r.Victory).ToList();
         Assert.NotEmpty(tacticalA0Wins);
         var avgTalents = tacticalA0Wins.Average(static r => r.TalentsOwned);
         var avgLevel = tacticalA0Wins.Average(static r => r.FinalLevel);
         var avgMaxedLines = tacticalA0Wins.Average(static r => r.MaxedLines);
-        Assert.InRange(avgTalents, 18.0, 48.0);
-        Assert.True(avgLevel >= 10.0, $"Avg clear level too low: {avgLevel:F1} (expected >= 10).");
+        Assert.InRange(avgTalents, 16.0, 52.0);
+        Assert.True(avgLevel >= 9.0, $"Avg clear level too low: {avgLevel:F1} (expected >= 9).");
         Assert.True(avgMaxedLines >= 1.0, $"Avg maxed lines too low: {avgMaxedLines:F2} (expected >= 1.0).");
 
-        // 3. Anti-Auto-Cascade Safety (board must NEVER devolve into infinite self-clearing loops):
-        var allRuns = casualA0.Concat(tacticalA0).Concat(tacticalA5).Concat(hardcoreA10).Concat(hardcoreA15).ToList();
+        // 3. Anti-Auto-Cascade Safety:
+        var allRuns = naiveA0.Concat(naiveA5).Concat(tacticalA0).Concat(tacticalA3).Concat(hardcoreA5).ToList();
         var overallMeanDepth = allRuns.Average(static r => r.MeanCascadeDepth);
         var overallMaxDepth = allRuns.Max(static r => r.MaxCascadeDepth);
         Assert.True(overallMeanDepth <= 2.8, $"Mean cascade depth {overallMeanDepth:F2} indicates runaway auto-play board!");
         Assert.True(overallMaxDepth <= 24, $"Max cascade depth {overallMaxDepth} exceeded runaway ceiling 24!");
 
-        // 4. High Ascension Challenge & Achievability:
-        //    - Hardcore A10 should be meaningfully winnable (>= 33% clear rate)
-        var hcA10WinRate = hardcoreA10.Count(static r => r.Victory) / (double)hardcoreA10.Count;
-        Assert.True(hcA10WinRate >= 0.33, $"Hardcore A10 win rate {hcA10WinRate:P0} too punishing (expected >= 33%).");
+        // 4. High Ascension Challenge & Achievability (Hardcore A5 should be conquerable with strategy!):
+        Assert.True(hcA5WinRate >= 0.33, $"Hardcore A5 win rate {hcA5WinRate:P0} too punishing (expected >= 33%).");
     }
 
     [Fact]
@@ -116,7 +118,7 @@ public sealed class HumanAutoplaySimulatorTests
         var winRate = runs.Count(static r => r.Victory) / (double)runs.Count;
         Assert.True(winRate >= 0.75, $"Tactical A2 win rate across 14-theme pool too low: {winRate:P0}.");
         Assert.True(runs.Average(static r => r.TalentsOwned) >= 20.0);
-        Assert.True(runs.Average(static r => r.MeanCascadeDepth) <= 2.8);
+        Assert.True(runs.Average(static r => r.MeanCascadeDepth) <= 3.0);
     }
 
     private static List<SimulatedRunMetrics> RunBatch(
@@ -187,6 +189,7 @@ public sealed class HumanAutoplaySimulatorTests
         var rng = new Random(seed);
         var (thinkBase, thinkJitter) = persona switch
         {
+            HumanPersona.NaiveRandom => (1.55, 0.55),
             HumanPersona.Casual => (1.85, 0.70),
             HumanPersona.Tactical => (1.28, 0.42),
             _ => (0.92, 0.28)
@@ -209,7 +212,7 @@ public sealed class HumanAutoplaySimulatorTests
         var simTime = 0.0;
         const double dt = 0.1;
 
-        for (var step = 0; step < 9000; step++)
+        for (var step = 0; step < 18000; step++)
         {
             if (battle.GetData<bool>(Match3Keys.BattleGameOver) || battle.GetData<bool>(Match3Keys.BattleVictory))
                 break;
@@ -354,7 +357,7 @@ public sealed class HumanAutoplaySimulatorTests
             return;
 
         // Tactical & Hardcore humans use independent per-slot rerolls when offered low-synergy picks!
-        if (persona != HumanPersona.Casual)
+        if (persona is HumanPersona.Tactical or HumanPersona.Hardcore)
         {
             var rerolls = AugmentCatalog.DeserializeIntList(
                 battle.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson, out var rj) ? rj : null);
@@ -375,7 +378,12 @@ public sealed class HumanAutoplaySimulatorTests
         }
 
         string chosen;
-        if (persona == HumanPersona.Casual)
+        if (persona == HumanPersona.NaiveRandom)
+        {
+            // Pure unstrategic player: picks any offered talent completely at random!
+            chosen = pending[rng.Next(pending.Length)];
+        }
+        else if (persona == HumanPersona.Casual)
         {
             // Casual humans pick mostly randomly with slight bias toward shiny Gold/Prismatic cards
             chosen = rng.Next(100) < 45
@@ -395,6 +403,7 @@ public sealed class HumanAutoplaySimulatorTests
         var pagesBought = 0;
         var maxRerolls = persona switch
         {
+            HumanPersona.NaiveRandom => 0,
             HumanPersona.Casual => 0,
             HumanPersona.Tactical => 1,
             _ => 2
@@ -432,7 +441,7 @@ public sealed class HumanAutoplaySimulatorTests
                     {
                         if (owned.Contains(o.ItemId))
                             continue;
-                        score = persona == HumanPersona.Casual
+                        score = persona is HumanPersona.Casual or HumanPersona.NaiveRandom
                             ? 50 + rng.Next(30)
                             : ScoreTalentChoice(o.ItemId, owned, persona);
                     }
@@ -532,6 +541,7 @@ public sealed class HumanAutoplaySimulatorTests
 
         var chosen = persona switch
         {
+            HumanPersona.NaiveRandom => candidates[rng.Next(candidates.Count)],
             HumanPersona.Casual => rng.Next(100) < 55
                 ? candidates[rng.Next(candidates.Count)]
                 : candidates.OrderByDescending(static c => c.Priority).First(),

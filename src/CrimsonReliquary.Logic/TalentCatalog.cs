@@ -1650,14 +1650,13 @@ public static class TalentCatalog
                 lockedHealCount++;
         }
 
-        // Collect all unlocked shelf cubbies and shuffle them uniformly so items scatter naturally across the 3×4 cabinet!
+        // Collect all unlocked shelf cubbies in strict left-to-right, top-to-bottom order so stocked goods sit contiguously!
         var openBays = new List<int>(ArsenalCatalog.ShopShelfTotalSlots);
         for (var bay = 0; bay < ArsenalCatalog.ShopShelfTotalSlots; bay++)
         {
             if (grid[bay] is null)
                 openBays.Add(bay);
         }
-        ShuffleUniform(openBays, nextInt);
 
         var pendingItems = new List<ShopOfferState>(openBays.Count);
 

@@ -975,8 +975,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 var highestCleared = ctx.SystemBlackboard.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey, out var prevClear) ? Math.Max(prevClear, ascension) : ascension;
                 ctx.SystemBlackboard.SetValue(Match3Keys.SystemHighestClearedAscensionKey, highestCleared);
                 TryUnlockFeat(entity, ctx, "dawn_victory");
+                if (ascension >= 3) TryUnlockFeat(entity, ctx, "ascension_3");
                 if (ascension >= 5) TryUnlockFeat(entity, ctx, "ascension_5");
-                if (ascension >= 15) TryUnlockFeat(entity, ctx, "ascension_15");
                 if (!BattleDataReader.ReadBool(entity, Match3Keys.BattleStageTookHit))
                     TryUnlockFeat(entity, ctx, "flawless_boss");
                 if (!string.IsNullOrEmpty(BattleDataReader.ReadString(entity, Match3Keys.BattleDailyDate)))

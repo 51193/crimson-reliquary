@@ -576,6 +576,8 @@ public partial class BattleArenaRenderer : Node
             if (!_enemyVisuals.TryGetValue(state.Id, out var vis))
             {
                 var rig = GothicCharacterFactory.BuildUndeadEnemy(state);
+                // Always initialize Root.Position at the enemy's actual arena world coordinate (NEVER leave at (0,0,0) board center!).
+                rig.Root.Position = targetPos;
                 _enemiesRoot.AddChild(rig.Root);
                 vis = new EnemyVisual
                 {
@@ -632,26 +634,33 @@ public partial class BattleArenaRenderer : Node
             }
             vis.VisualZ = Mathf.Lerp(vis.VisualZ, targetPos.Z, Mathf.Min(1f, dt * 10f));
 
-            // Strict inner Sanctum arena clamp (+ generous north headroom so NO enemy wingtip or HP bar EVER grazes the Boss Bar!)
-            const float safeHalf = _plazaSize * 0.432f;
-            var northReserve = hasBossAlive ? 1.22f : 0.56f;
-            vis.VisualX = Mathf.Clamp(vis.VisualX, _plazaCenterX - safeHalf, _plazaCenterX + safeHalf);
-            vis.VisualY = Mathf.Clamp(vis.VisualY, _plazaCenterY - safeHalf, _plazaCenterY + safeHalf - northReserve);
+            // True off-edge walk-in: enemies spawn genuinely outside the carved walnut arena frame (r > 4.60)
+            // and walk smoothly out from beneath the 4 frame lips via shader aperture clipping (ZERO edge pop-in!).
+            const float plazaClipHalf = _plazaSize * 0.5f - 0.075f; // 4.60 world units (exact inner frame lip)
+            var inArenaX = MathF.Abs(vis.VisualX - _plazaCenterX) <= plazaClipHalf;
+            var inArenaY = MathF.Abs(vis.VisualY - _plazaCenterY) <= plazaClipHalf;
+            var feetInsideArena = inArenaX && inArenaY;
+            var withinEmergenceMargin = MathF.Abs(vis.VisualX - _plazaCenterX) <= plazaClipHalf + 0.95f
+                && MathF.Abs(vis.VisualY - _plazaCenterY) <= plazaClipHalf + 0.95f;
 
-            // Smooth off-edge walk-in: enemies spawn outside the stone border and emerge naturally into the plaza!
-            var edgeDist = BattleRules.ArenaHalfExtent - MathF.Max(MathF.Abs(state.PosX), MathF.Abs(state.PosY));
-            if (edgeDist < -0.58f)
+            // Keep Root.Position synced every frame even while occluded outside the wall so death bursts NEVER fire at (0,0,0)!
+            var enemyZOffset = (state.IsBoss ? 0.16f : (state.IsElite ? 0.05f : -0.02f)) + (state.Id % 9) * 0.0022f;
+            if (!withinEmergenceMargin)
             {
+                vis.Rig.Root.Position = new Vector3(vis.VisualX, vis.VisualY, vis.VisualZ + enemyZOffset);
                 vis.Rig.Root.Visible = false;
                 continue;
             }
 
             vis.Rig.Root.Visible = true;
-            var enterAlpha = Mathf.Clamp((edgeDist + 0.58f) / 0.88f, 0f, 1f);
-            var enterShade = Mathf.Lerp(0.28f, 1.0f, enterAlpha);
-            vis.Rig.Sprite.Modulate = new Color(enterShade, enterShade, enterShade, enterAlpha);
-            // Hide HP bars on undamaged fodder AND on Stage Bosses (Boss owns the dedicated ornate Top-of-Plaza Boss Bar!)
-            var showHpBar = Match3EffectsController.MenuPoseAmount < 0.12f
+            // Hide ground plinth & contact shadow until the monster's feet actually step across the carved wooden frame lip!
+            SetEnemyPedestalVisible(vis.Rig.Root, feetInsideArena);
+            var enterShade = 1.0f;
+            var enterAlpha = 1.0f;
+            vis.Rig.Sprite.Modulate = Colors.White;
+            // Hide HP bars while outside the arena lip, on undamaged fodder, and on Stage Bosses (Boss owns Top-of-Plaza Boss Bar!)
+            var showHpBar = feetInsideArena
+                && Match3EffectsController.MenuPoseAmount < 0.12f
                 && !state.IsBoss
                 && (state.IsElite || vis.DisplayedHp < vis.MaxHp);
             vis.Rig.HpGroup.Visible = showHpBar;
@@ -718,7 +727,6 @@ public partial class BattleArenaRenderer : Node
                 }
             }
 
-            var enemyZOffset = (state.IsBoss ? 0.16f : (state.IsElite ? 0.05f : -0.02f)) + (state.Id % 9) * 0.0022f;
             vis.Rig.Root.Position = new Vector3(vis.VisualX, vis.VisualY + bobY, vis.VisualZ + enemyZOffset);
             vis.Rig.Sprite.Scale = Vector3.One;
             // Enemy sprites are authored facing LEFT; flip when on the left side so all enemies face inward toward (0,0).
@@ -812,7 +820,8 @@ public partial class BattleArenaRenderer : Node
             removedIds.Add(id);
             if (GodotObject.IsInstanceValid(vis.Rig.Root))
             {
-                SpawnDeathBurst(vis.Rig.Root.Position + new Vector3(0f, 0.24f, 0.08f), vis.Rig.BaseBurstColor);
+                if (IsInsideVisiblePlaza(vis.VisualX, vis.VisualY))
+                    SpawnDeathBurst(new Vector3(vis.VisualX, vis.VisualY + 0.24f, vis.VisualZ + 0.08f), vis.Rig.BaseBurstColor);
                 vis.Rig.Root.QueueFree();
             }
         }
@@ -1556,7 +1565,8 @@ public partial class BattleArenaRenderer : Node
                     {
                         if (GodotObject.IsInstanceValid(hitVis.Rig.Root))
                         {
-                            SpawnDeathBurst(hitVis.Rig.Root.Position + new Vector3(0f, 0.24f, 0.08f), hitVis.Rig.BaseBurstColor);
+                            if (IsInsideVisiblePlaza(hitVis.VisualX, hitVis.VisualY))
+                                SpawnDeathBurst(new Vector3(hitVis.VisualX, hitVis.VisualY + 0.24f, hitVis.VisualZ + 0.08f), hitVis.Rig.BaseBurstColor);
                             hitVis.Rig.Root.QueueFree();
                         }
 
@@ -2037,11 +2047,31 @@ public partial class BattleArenaRenderer : Node
             }
         }
 
-        // Keep rendered enemies strictly inside the inner gold Sanctum border (+ north headroom for HP bars & Boss Bar!)
-        const float innerLimit = _plazaSize * 0.432f;
-        var clampedX = Mathf.Clamp(worldPos.X, _plazaCenterX - innerLimit, _plazaCenterX + innerLimit);
-        var clampedY = Mathf.Clamp(worldPos.Y, _plazaCenterY - innerLimit, _plazaCenterY + innerLimit - 0.56f - extraNorthHeadroom);
-        return new Vector3(clampedX, clampedY, worldPos.Z);
+        // Do NOT clamp off-edge spawns into the plaza (so enemies genuinely walk out from behind the 4 carved wooden frame borders!).
+        // Only apply a gentle downward shift when a Boss Bar is active AND the enemy has already walked well inside the northern band.
+        if (extraNorthHeadroom > 0.01f && MathF.Abs(worldPos.X - _plazaCenterX) < _plazaSize * 0.34f)
+        {
+            var bossBarY = _plazaCenterY + _plazaSize * 0.432f - 0.56f - extraNorthHeadroom;
+            if (worldPos.Y > bossBarY && worldPos.Y < _plazaCenterY + _plazaSize * 0.46f)
+                worldPos = new Vector3(worldPos.X, bossBarY, worldPos.Z);
+        }
+
+        return worldPos;
+    }
+
+    private static bool IsInsideVisiblePlaza(float worldX, float worldY)
+    {
+        const float half = _plazaSize * 0.5f - 0.075f;
+        return MathF.Abs(worldX - _plazaCenterX) <= half && MathF.Abs(worldY - _plazaCenterY) <= half;
+    }
+
+    private static void SetEnemyPedestalVisible(Node3D enemyRoot, bool visible)
+    {
+        if (enemyRoot.GetNodeOrNull<Node3D>("UnitContactShadow") is { } s) s.Visible = visible;
+        if (enemyRoot.GetNodeOrNull<Node3D>("UnitPlinthAo") is { } a) a.Visible = visible;
+        if (enemyRoot.GetNodeOrNull<Node3D>("MiniaturePlinth") is { } p) p.Visible = visible;
+        if (enemyRoot.GetNodeOrNull<Node3D>("MiniatureClassRing") is { } r) r.Visible = visible;
+        if (enemyRoot.GetNodeOrNull<Node3D>("BossOccultSigil") is { } b) b.Visible = visible;
     }
 
     private sealed class MercVisual

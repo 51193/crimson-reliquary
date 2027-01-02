@@ -497,6 +497,7 @@ void fragment() {
         AddFigurinePedestal(root, radius: pedestalRadius, enemyRim, isHero: false, isEnemy: true);
         var seed = (float)((state.Id * 19) % 31) / 31f;
         var sprite = CreateHd2DSprite(fileName, pixelSize, yOffset, seed, sway, out _);
+        sprite.SetInstanceShaderParameter("clip_to_arena", 1.0f);
         if (state.IsBoss)
         {
             sprite.SetInstanceShaderParameter("heraldry_tint", new Vector3(1.24f, 1.08f, 0.96f));
