@@ -109,7 +109,7 @@ public static class Match3Balance
     public const float BloodstoneShatterCooldownReduce = 1.5f;
 
     /// <summary>Inner arena radius below which enemies enter Scarlet Frenzy (+45% speed) at Ascension 11+.</summary>
-    public const float ScarletFrenzyRadius = 2.65f;
+    public const float ScarletFrenzyRadius = 3.25f;
 
     /// <summary>Base knockback effectiveness multiplier for Chapter Bosses (88% knockback resistance).</summary>
     public const float BossKnockbackResistanceFactor = 0.12f;

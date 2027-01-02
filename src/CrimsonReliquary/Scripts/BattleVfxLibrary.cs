@@ -343,11 +343,33 @@ void fragment() {
 
     vec4 tex = texture(albedo_tex, uv);
     if (tex.a < 0.45) {
+        // Crisp outer heroic silhouette contour for Hero & Mercenaries (never eats into interior HD character art;
+        // keeps opaque depth-write intact so WebGL2 sorting stays rock-solid!).
+        if (ally_boost > 0.10 && outline_strength > 0.10) {
+            float opx = 0.0105;
+            float od = opx * 0.707;
+            float max_a = max(
+                max(max(texture(albedo_tex, clamp(uv + vec2(opx, 0.0), vec2(0.001), vec2(0.999))).a,
+                        texture(albedo_tex, clamp(uv - vec2(opx, 0.0), vec2(0.001), vec2(0.999))).a),
+                    max(texture(albedo_tex, clamp(uv + vec2(0.0, opx), vec2(0.001), vec2(0.999))).a,
+                        texture(albedo_tex, clamp(uv - vec2(0.0, opx), vec2(0.001), vec2(0.999))).a)),
+                max(max(texture(albedo_tex, clamp(uv + vec2(od, od), vec2(0.001), vec2(0.999))).a,
+                        texture(albedo_tex, clamp(uv - vec2(od, od), vec2(0.001), vec2(0.999))).a),
+                    max(texture(albedo_tex, clamp(uv + vec2(od, -od), vec2(0.001), vec2(0.999))).a,
+                        texture(albedo_tex, clamp(uv - vec2(od, -od), vec2(0.001), vec2(0.999))).a)));
+            if (max_a > 0.45) {
+                vec3 rim_col = mix(outline_color, vec3(1.0, 0.96, 0.84), 0.22);
+                ALBEDO = rim_col;
+                EMISSION = rim_col * (0.58 + outline_strength * 0.55 + attack_glow * 0.35);
+                ROUGHNESS = 0.45;
+                return;
+            }
+        }
         discard;
     }
 
-    // Hairline 1px painterly edge bevel (eliminates bright-white 2D cutout sticker borders while preserving crisp silhouettes!).
-    float px = 0.0022;
+    // Crisp painterly inner rim bevel (preserves sculpted readability against dark cathedral cobblestones!).
+    float px = 0.0045;
     float d = px * 0.707;
     float edge_a = texture(albedo_tex, uv + vec2(px, 0.0)).a
                  * texture(albedo_tex, uv - vec2(px, 0.0)).a
@@ -366,16 +388,16 @@ void fragment() {
     float raw_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
     float dark_lift = 1.0 - smoothstep(0.14, 0.54, raw_luma);
     vec3 tinted = tex.rgb * heraldry_tint;
-    vec3 lifted = tinted * (0.94 + dark_lift * 0.26 + ally_boost * (0.06 + 0.08 * upper_shoulders));
+    vec3 lifted = tinted * (0.94 + dark_lift * 0.28 + ally_boost * (0.10 + 0.10 * upper_shoulders));
     // Soft highlight knee compression keeps bright armor plates sculpted and painterly (ZERO flat #FFFFFF blowout!)
-    vec3 col = lifted / (vec3(1.0) + max(vec3(0.0), lifted - vec3(0.66)) * 1.18);
-    // Restrained readability floor so dark-armored defenders & undead stay crisp in Forward+ chiaroscuro shadows while taking real firelight & moonlight!
-    vec3 emit = col * (0.06 + dark_lift * 0.08 + ally_boost * 0.05);
+    vec3 col = lifted / (vec3(1.0) + max(vec3(0.0), lifted - vec3(0.68)) * 1.15);
+    // Restrained readability floor so dark-armored defenders & undead stay crisp in deep chiaroscuro shadows while taking real firelight & moonlight!
+    vec3 emit = col * (0.06 + dark_lift * 0.09 + ally_boost * 0.12);
 
-    // Sculpted heraldic tabletop figurine bevel rim (distinguishes allied classes cleanly from straight overhead!)
+    // Sculpted heraldic tabletop figurine inner shoulder bevel (reinforces outer silhouette contour!)
     if (outline_strength > 0.01) {
-        col = mix(col, outline_color, rim * min(0.38, outline_strength * 0.52));
-        emit += outline_color * rim * outline_strength * 0.30;
+        col = mix(col, outline_color, rim * min(0.42, outline_strength * 0.45));
+        emit += outline_color * rim * outline_strength * 0.42;
     }
 
     // Scene-synced directional shoulder rim: cool moonlight at A0 -> deep crimson blood-eclipse at A15 (NEVER stuck blue in Blood Moon!)

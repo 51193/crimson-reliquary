@@ -233,7 +233,7 @@ public static class Match3Keys
     public const string AugmentsPendingAfterShop = "augment.pending_after_shop";
 
     // Battle tuning constants (2D plane + 3-Chapter 9-Stage campaign)
-    public const float BattleHeroContactDistance = 1.15f;
+    public const float BattleHeroContactDistance = 1.85f;
     public const int BattleMaxConcurrentEnemies = 72;
     public const int BattleCampaignMaxStage = 9;
     public const int BattleDefaultSanctumHp = 5;

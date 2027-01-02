@@ -27,7 +27,8 @@ public sealed class BattleLogicTests
     [Fact]
     public void AdvanceEnemies_TriggersContactWhenAnyEnemyReachesCenterSanctum()
     {
-        var enemy = new BattleEnemyState { Id = 1, Kind = BattleEnemyKind.Goblin, Hp = 55, MaxHp = 55, PosX = -1.6f, PosY = 0.0f, Speed = 1.0f };
+        var startX = -(Match3Keys.BattleHeroContactDistance + 0.45f);
+        var enemy = new BattleEnemyState { Id = 1, Kind = BattleEnemyKind.Goblin, Hp = 55, MaxHp = 55, PosX = startX, PosY = 0.0f, Speed = 1.0f };
         enemy.SyncDistance();
         var enemies = new List<BattleEnemyState> { enemy };
 

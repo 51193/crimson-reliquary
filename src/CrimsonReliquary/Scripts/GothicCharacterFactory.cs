@@ -264,11 +264,11 @@ public static class GothicCharacterFactory
             Position = new Vector3(centerX, centerY, plazaZ + 0.01f)
         });
 
-        // Physical circular Gothic stone Sanctum Bastion rampart centered on the plaza (carved slate-granite rosette visible beneath Hero — ZERO black void!)
+        // Physical circular Gothic stone Sanctum Bastion rampart centered on the plaza (carved slate-granite rosette visible beneath Hero & Mercenaries)
         var bastionTex = LoadSpriteTexture("sanctum_bastion.png");
         if (bastionTex is not null)
         {
-            var bastionDiam = wardRadiusWorld * 2.28f;
+            var bastionDiam = wardRadiusWorld * 2.12f;
             var bastionSprite = new Sprite3D
             {
                 Name = "SanctumBastion",
@@ -284,13 +284,14 @@ public static class GothicCharacterFactory
             root.AddChild(bastionSprite);
         }
 
-        // Luminous pale-white Sanctum Hitbox Shield Barrier at exact damage-contact radius (wardRadiusWorld)
+        // Luminous pale-white Sanctum Hitbox Shield Barrier at exact damage-contact radius (wardRadiusWorld),
+        // coplanar with Hero & Mercenary pedestals (plazaZ + 0.085f) so all concentric circles align dead-center!
         var shieldRingMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.96f, 0.98f, 1.0f, 0.86f),
+            AlbedoColor = new Color(0.96f, 0.98f, 1.0f, 0.88f),
             EmissionEnabled = true,
             Emission = new Color(0.92f, 0.96f, 1.0f),
-            EmissionEnergyMultiplier = 1.15f,
+            EmissionEnergyMultiplier = 1.18f,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             NoDepthTest = false
@@ -300,13 +301,13 @@ public static class GothicCharacterFactory
             Name = "SanctumWhiteHitboxRing",
             Mesh = new TorusMesh
             {
-                InnerRadius = MathF.Max(0.05f, wardRadiusWorld - 0.042f),
-                OuterRadius = wardRadiusWorld + 0.020f,
-                Rings = 48,
+                InnerRadius = MathF.Max(0.05f, wardRadiusWorld - 0.045f),
+                OuterRadius = wardRadiusWorld + 0.022f,
+                Rings = 56,
                 RingSegments = 10
             },
             MaterialOverride = shieldRingMat,
-            Position = new Vector3(centerX, centerY, plazaZ + 0.075f),
+            Position = new Vector3(centerX, centerY, plazaZ + 0.085f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
@@ -340,15 +341,14 @@ void fragment() {
                 Rings = 16
             },
             MaterialOverride = domeMat,
-            Position = new Vector3(centerX, centerY, plazaZ + 0.05f),
+            Position = new Vector3(centerX, centerY, plazaZ + 0.085f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
         handles.SanctumWhiteDomeMaterial = domeMat;
 
-        // Restrained antique-gold arcane ward perimeter + rotating inlaid Gothic astronomical rune circle
-        // (ZERO bright white-on-white glow soup drowning out defender silhouettes!)
-        var wardVisualR = wardRadiusWorld * 1.98f;
+        // Restrained antique-gold arcane ward perimeter + rotating inlaid Gothic astronomical rune circle hugging the Sanctum bastion
+        var wardVisualR = wardRadiusWorld * 1.08f;
         var wardMat = new StandardMaterial3D
         {
             AlbedoColor = new Color(0.76f, 0.64f, 0.38f, 0.14f),
@@ -407,13 +407,13 @@ void fragment() {
     public static HeroRig BuildVampireHunter()
     {
         var root = new Node3D { Name = "VampireHunter" };
-        // Rich molten antique-gold focal pedestal ring (NEVER blows out to white!) clearly elevating protagonist above mercenaries
-        AddFigurinePedestal(root, radius: 0.44f, new Color(0.86f, 0.56f, 0.10f), isHero: true);
-        var sprite = CreateHd2DSprite("hero_hunter.png", pixelSize: 0.00238f, yOffset: 0.35f, seed: 0.17f, swayStrength: 0.42f, out var idleMat);
-        sprite.SetInstanceShaderParameter("heraldry_tint", new Vector3(1.06f, 0.97f, 0.88f));
-        sprite.SetInstanceShaderParameter("outline_color", new Vector3(0.96f, 0.76f, 0.28f));
-        sprite.SetInstanceShaderParameter("outline_strength", 0.24f);
-        sprite.SetInstanceShaderParameter("ally_boost", 0.55f);
+        // Concentric molten antique-gold focal pedestal ring seated dead-center inside the white Sanctum barrier
+        AddFigurinePedestal(root, radius: 0.38f, new Color(0.92f, 0.68f, 0.18f), isHero: true);
+        var sprite = CreateHd2DSprite("hero_hunter.png", pixelSize: 0.00238f, yOffset: 0.26f, seed: 0.17f, swayStrength: 0.42f, out var idleMat);
+        sprite.SetInstanceShaderParameter("heraldry_tint", new Vector3(1.12f, 1.04f, 0.96f));
+        sprite.SetInstanceShaderParameter("outline_color", new Vector3(1.00f, 0.88f, 0.48f));
+        sprite.SetInstanceShaderParameter("outline_strength", 0.92f);
+        sprite.SetInstanceShaderParameter("ally_boost", 0.78f);
         var actionTex = LoadSpriteTexture("hero_hunter_action.png");
         var actionMat = actionTex is not null
             ? BattleVfxLibrary.GetCharacterShaderMaterial("hero_hunter_action.png", actionTex)
@@ -430,29 +430,26 @@ void fragment() {
         };
     }
 
-    /// <summary>Builds one sculpted 2.5D tabletop Gothic mercenary figurine standing on the Sanctum Bastion parapet.</summary>
+    /// <summary>Builds one sculpted 2.5D tabletop Gothic mercenary figurine standing inside the Sanctum Bastion barrier.</summary>
     public static MercRig BuildMercenaryRig(OwnedMercenaryState state, int index)
     {
         ArgumentNullException.ThrowIfNull(state);
-        var (idleFile, actionFile, pixelSize, yOffset, sway, muzzle, ringColor, heraldryTint) = state.Id switch
+        var (idleFile, actionFile, pixelSize, yOffset, sway, muzzle, ringColor, heraldryTint, outlineColor) = state.Id switch
         {
-            "merc_paladin" => ("merc_paladin.png", "merc_paladin_action.png", 0.00178f, 0.25f, 0.26f, new Vector3(0.24f, 0.26f, 0.09f), new Color(1.0f, 0.36f, 0.02f), new Vector3(1.13f, 0.93f, 0.72f)),
-            "merc_crossbow" => ("merc_crossbow.png", "merc_crossbow_action.png", 0.00178f, 0.25f, 0.36f, new Vector3(0.26f, 0.26f, 0.09f), new Color(0.22f, 0.66f, 1.00f), new Vector3(0.98f, 1.12f, 1.32f)),
-            "merc_nun" => ("merc_nun.png", "merc_nun_action.png", 0.00174f, 0.25f, 0.50f, new Vector3(0.24f, 0.27f, 0.09f), new Color(0.10f, 0.76f, 0.34f), new Vector3(0.82f, 1.10f, 0.90f)),
-            _ => ("merc_whip.png", "merc_whip_action.png", 0.00192f, 0.25f, 0.42f, new Vector3(0.28f, 0.25f, 0.09f), new Color(0.88f, 0.18f, 0.26f), new Vector3(1.14f, 0.84f, 0.86f))
+            "merc_paladin" => ("merc_paladin.png", "merc_paladin_action.png", 0.00172f, 0.22f, 0.26f, new Vector3(0.24f, 0.26f, 0.09f), new Color(1.0f, 0.56f, 0.10f), new Vector3(1.14f, 0.98f, 0.82f), new Vector3(1.00f, 0.76f, 0.32f)),
+            "merc_crossbow" => ("merc_crossbow.png", "merc_crossbow_action.png", 0.00172f, 0.22f, 0.36f, new Vector3(0.26f, 0.26f, 0.09f), new Color(0.28f, 0.74f, 1.00f), new Vector3(1.02f, 1.14f, 1.30f), new Vector3(0.56f, 0.88f, 1.00f)),
+            "merc_nun" => ("merc_nun.png", "merc_nun_action.png", 0.00168f, 0.22f, 0.50f, new Vector3(0.24f, 0.27f, 0.09f), new Color(0.18f, 0.84f, 0.44f), new Vector3(0.88f, 1.14f, 0.96f), new Vector3(0.46f, 0.98f, 0.68f)),
+            _ => ("merc_whip.png", "merc_whip_action.png", 0.00182f, 0.22f, 0.42f, new Vector3(0.28f, 0.25f, 0.09f), new Color(0.96f, 0.30f, 0.36f), new Vector3(1.16f, 0.90f, 0.90f), new Vector3(1.00f, 0.52f, 0.56f))
         };
 
         var root = new Node3D { Name = $"Merc_{state.Id}_{index}" };
-        AddFigurinePedestal(root, radius: 0.37f, ringColor, isHero: false);
-        var sprite = CreateHd2DSprite(idleFile, pixelSize * 1.18f, yOffset, seed: 0.23f * (index + 1), swayStrength: sway, out var idleMat);
-        // Distinct heraldic miniature pigment + luminous rim so defenders ALWAYS pop crisply above dark undead hordes!
-        sprite.SetInstanceShaderParameter("heraldry_tint", heraldryTint * 1.08f);
-        sprite.SetInstanceShaderParameter("outline_color", new Vector3(
-            Mathf.Lerp(ringColor.R, 1.0f, 0.28f),
-            Mathf.Lerp(ringColor.G, 0.96f, 0.28f),
-            Mathf.Lerp(ringColor.B, 0.88f, 0.28f)));
-        sprite.SetInstanceShaderParameter("outline_strength", 0.34f);
-        sprite.SetInstanceShaderParameter("ally_boost", 0.42f);
+        AddFigurinePedestal(root, radius: 0.30f, ringColor, isHero: false);
+        var sprite = CreateHd2DSprite(idleFile, pixelSize * 1.14f, yOffset, seed: 0.23f * (index + 1), swayStrength: sway, out var idleMat);
+        // Distinct heraldic miniature pigment + crisp high-contrast outer silhouette contour so defenders ALWAYS pop above dark stone & undead hordes!
+        sprite.SetInstanceShaderParameter("heraldry_tint", heraldryTint * 1.10f);
+        sprite.SetInstanceShaderParameter("outline_color", outlineColor);
+        sprite.SetInstanceShaderParameter("outline_strength", 0.78f);
+        sprite.SetInstanceShaderParameter("ally_boost", 0.64f);
         var actionTex = LoadSpriteTexture(actionFile);
         var actionMat = actionTex is not null
             ? BattleVfxLibrary.GetCharacterShaderMaterial(actionFile, actionTex)
@@ -651,17 +648,17 @@ void fragment() {
             Name = "UnitPlinthAo",
             Mesh = new QuadMesh { Size = new Vector2(radius * 3.1f, radius * 3.1f) },
             MaterialOverride = _unitShadowMat,
-            Position = new Vector3(0f, -0.02f, -0.026f),
+            Position = new Vector3(0f, 0f, -0.026f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
 
-        // Sculpted beveled 3D matte carved basalt miniature plinth disc (ZERO white specular glare in 05/06!)
+        // Sculpted beveled 3D matte carved basalt miniature plinth disc centered strictly at (0, 0) for exact concentric alignment!
         root.AddChild(new MeshInstance3D
         {
             Name = "MiniaturePlinth",
             Mesh = new CylinderMesh { TopRadius = radius * 0.90f, BottomRadius = radius, Height = 0.08f, RadialSegments = 20 },
             MaterialOverride = _pedestalStoneMat,
-            Position = new Vector3(0f, -0.02f, -0.01f),
+            Position = new Vector3(0f, 0f, -0.01f),
             RotationDegrees = new Vector3(90f, 0f, 0f)
         });
 
@@ -688,7 +685,7 @@ void fragment() {
             Name = "MiniatureClassRing",
             Mesh = new TorusMesh { InnerRadius = radius * 0.80f, OuterRadius = radius * (isMerc ? 0.99f : 1.00f), Rings = 22, RingSegments = 8 },
             MaterialOverride = ringMat,
-            Position = new Vector3(0f, -0.02f, 0.018f),
+            Position = new Vector3(0f, 0f, 0.018f),
             RotationDegrees = new Vector3(90f, 0f, 0f)
         });
         if (!isEnemy)
@@ -703,7 +700,7 @@ void fragment() {
                     AlbedoColor = new Color(0.98f, 0.90f, 0.64f),
                     ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
                 },
-                Position = new Vector3(0f, -0.02f, 0.022f),
+                Position = new Vector3(0f, 0f, 0.022f),
                 RotationDegrees = new Vector3(90f, 0f, 0f)
             });
         }

@@ -2532,12 +2532,14 @@ public partial class Match3EffectsController : Node
                         minDist = e.Distance;
                 }
 
-                // Safe outer ring (>= 5.35u): 0.
-                // Early, gentle progressive warning from 5.35u down to 1.30u (Sanctum contact = 1.15u):
+                // Safe outer ring (>= contact + 4.10u): 0.
+                // Early, gentle progressive warning down to just outside Sanctum contact radius:
                 // Sub-quadratic ramp (pow 1.35) opens a generous ~10-15s reaction window before impact.
-                if (minDist < 5.35f)
+                var dangerOuter = Match3Keys.BattleHeroContactDistance + 4.10f;
+                var dangerInner = Match3Keys.BattleHeroContactDistance + 0.15f;
+                if (minDist < dangerOuter)
                 {
-                    var norm = Mathf.Clamp((5.35f - minDist) / (5.35f - 1.30f), 0f, 1f);
+                    var norm = Mathf.Clamp((dangerOuter - minDist) / (dangerOuter - dangerInner), 0f, 1f);
                     targetDanger = MathF.Pow(norm, 1.35f);
                 }
             }
